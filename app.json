@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "pregnancy-nutrition-ai-temp",
-    "slug": "pregnancy-nutrition-ai-temp",
+    "name": "Nourish",
+    "slug": "pregnancy-nutrition-ai",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "pregnancynutritionaitemp",
+    "scheme": "nourish",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
@@ -26,14 +26,37 @@
     },
     "plugins": [
       "expo-router",
+      "expo-sqlite",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Mothered to access your photos to scan medical documents.",
+          "cameraPermission": "Allow Mothered to use your camera to scan prescriptions and blood work."
+        }
+      ],
       [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#FAF8F5"
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "sounds": []
+        }
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true

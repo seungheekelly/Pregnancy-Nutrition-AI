@@ -1,0 +1,153 @@
+# Cursor prompt: improving the pregnancy nutrition assistant scaffold
+
+Feed these phases to Cursor one at a time, reviewing the output before moving to the
+next. Each phase assumes the previous one is working.
+
+---
+
+## Phase 1 — Trust onboarding & data architecture
+
+This is the foundation everything else depends on — get this right before building
+features on top of it.
+
+I'm building a pregnancy nutrition assistant. Before any feature work, I need the core
+data/privacy architecture in place:
+
+1. On onboarding, the user uploads or enters prescriptions, blood work values, trimester
+   data, and dietary restrictions.
+2. From that raw input, derive a structured `constraintProfile` (avoid list, flags,
+   allergies) — see shape below. This derived profile is the ONLY artifact ever allowed
+   to leave local storage in any future API call.
+3. Raw uploaded documents and free-text medical notes must stay in local/on-device
+   storage only, never included in any outbound request body, ever.
+
+```
+constraintProfile = {
+  avoid: ["unpasteurized dairy", "high-mercury fish", "raw sprouts"],
+  flags: ["gestational-diabetes-watch", "iron-deficiency"],
+  allergies: ["shellfish"]
+}
+```
+
+4. Build the onboarding UI as a trust-building flow, not a form dump: explain, before
+   asking for any data, why it's needed and what it unlocks, and state clearly and
+   plainly (not in a legal wall of text) that raw records never leave the device — send
+   general questions to get ideas, then check them locally before showing anything.
+5. No binary "personalize vs. stay private" choice — personalization and privacy are
+   both defaults. Add a Settings-only toggle later (not now) for opting out of
+   personalized filtering.
+6. Flag in code comments every point where any derived data could cross into an
+   outbound API call, so the boundary stays auditable as the app grows.
+
+Scaffold the constraint profile schema and onboarding flow first. Don't touch any LLM
+API integration yet — I want to review this before anything talks to an external model.
+
+---
+
+## Phase 2 — Adaptive home screen (two-state capacity model)
+
+Now that onboarding exists, build the home screen's adaptive behavior:
+
+1. Compute current pregnancy week/trimester automatically from a due date (or last
+   period date) entered at onboarding — this is just date math, always running, not a
+   toggle.
+2. The home screen has exactly two presentation states — not three trimester themes:
+   - **Full mode** (default): normal density, browsing, recipes, planning content.
+   - **Calm mode**: single suggestion on screen, minimal layout, large touch targets,
+     muted tone. Triggered automatically when she logs a symptom flare (nausea, low
+     mood, etc.) — check for a "how are you feeling" or symptom-logging signal already
+     captured elsewhere in the app and use it to switch state.
+3. Add a manual "I need it calmer right now" toggle that switches to Calm mode
+   immediately, but treat it as a temporary session-level override that reverts to the
+   automatic state on next app open — not a persistent setting.
+4. Trimester itself should only affect *content* (which nutrients/meals surface), not
+   layout — don't build three separate visual themes.
+5. Meal/nutrient suggestions should already reflect trimester-appropriate content
+   sourced from a nutrition guideline dataset (we'll wire this to real data in a later
+   phase) — stub it with placeholder data for now, structured so it's easy to swap in
+   real guidance later.
+
+---
+
+## Phase 3 — Zero-tracking logging
+
+Build meal logging so it never requires manual number entry:
+
+1. Voice input: she describes what she ate/felt in natural language (e.g. "only managed
+   crackers and ginger tea"). Parse this into a structured log entry (foods, rough
+   portion, associated symptom/mood) — stub the parsing with a simple placeholder
+   function for now if the LLM integration isn't ready yet.
+2. Photo input: she photographs a meal; this should eventually route to a vision model
+   for dish/portion inference, but scaffold the UI and data flow now with a placeholder
+   response.
+3. Logging must never block on required fields — every field (portion size, exact
+   nutrients) should be inferred or left approximate rather than demanded from her.
+4. Logs should be equally easy to add retroactively (about yesterday) as in the moment
+   — no "log before you eat" pressure anywhere in the UI.
+
+---
+
+## Phase 4 — Grounded explanations + Ask the assistant (with local filtering)
+
+This is the most sensitive phase — implement carefully, and don't skip the local filter
+step even though it's tempting to just wire the API directly.
+
+1. Every AI-generated suggestion (meal, snack, grocery item) should be shown with a
+   short, plain-language "why" — a one-line explanation of the reasoning, not a wall of
+   nutrition science.
+2. Build the "Ask the assistant" chat feature (not the centerpiece of the app — a
+   secondary, supporting feature) with this exact flow:
+   a. User's question gets converted to a GENERIC query with no personal data — general
+      category/craving/trimester-stage only, never her constraintProfile, diagnoses, or
+      medications.
+   b. Send that generic query to the LLM (check current Gemini API/model docs before
+      wiring this — don't assume an old model name still works, the API has changed
+      more than once this year).
+   c. LLM returns multiple candidate answers/suggestions, not one final answer.
+   d. A local (on-device/client-side) filter function checks each candidate against the
+      constraintProfile — avoid list, flags, allergies — and removes or flags conflicts.
+      This is simple keyword/category matching, not another model call.
+   e. Only filtered, safe candidates are shown to her, each with its plain-language
+      "why."
+3. The assistant must never appear to diagnose or prescribe. Add a hard-coded
+   escalation check: any input matching red-flag symptom language (bleeding, severe
+   pain, decreased fetal movement, signs of preeclampsia) should immediately surface a
+   prominent "contact your provider now" message, visibly, not buried in a disclaimer.
+4. Don't name this feature "AI doctor" anywhere in the UI copy — use a name like "Ask
+   [product name]" or "your pregnancy companion" instead, since "doctor" implies
+   diagnostic authority the product shouldn't claim.
+
+---
+
+## Phase 5 — Calm design pass (system-wide)
+
+Once the above is functionally working, do a UI/UX pass across the whole app:
+
+1. Remove any deficit-framed copy ("you're behind on calcium") and replace with
+   directional copy ("a bit more calcium today would help — here's an easy way").
+2. Remove streak mechanics, red/warning states, or anything that reads as "you failed
+   today." Replace with neutral, supportive framing.
+3. Audit every screen for progressive disclosure — one clear thing per screen by
+   default, depth available on tap, nothing dense forced on load.
+4. Audit motion/notifications — nothing should ping, buzz, or interrupt. Alerts (like a
+   nausea flag or the red-flag escalation from Phase 4) should appear calmly, not as
+   aggressive interruptions.
+
+---
+
+## Phase 6 — Stretch features (only after 1–5 are solid)
+
+Only start these once the core experience above is working end to end:
+
+- "Translate my chart": photograph/upload a lab result page, get a plain-language
+  explanation of what a value means and whether it's in a normal range for her
+  trimester, with a persistent, non-alarming disclaimer that it isn't a diagnosis.
+- Partner/support-person mode: a simplified, read-only view a partner can opt into.
+- "Good enough" mode: a low-effort day toggle — app stops suggesting anything new and
+  just gently confirms whatever she already ate was fine.
+- Clinician export: one-tap PDF/summary she can bring to an appointment herself, rather
+  than a full clinician-facing dashboard.
+- Craving translator: she describes a craving in her own words; app maps it to a likely
+  nutrient driver and suggests a satisfying, safe alternative.
+- Postpartum/breastfeeding continuity: extend the adaptive nutrition model past birth
+  instead of hard-stopping the app there.
