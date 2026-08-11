@@ -1,9 +1,12 @@
 import type { BioDigitalTwin, BioDigitalTwinInput } from '@/src/features/bio-twin/types';
-import type { AppSettings, LabResult, MealLog, Prescription, SymptomLog } from '@/src/types';
+import type { AppSettings, CheckInSymptomTag, DailyFeeling, LabResult, MealLog, Prescription, SymptomLog } from '@/src/types';
+import { resolveCapacityFromCheckIn } from '@/src/features/home/daily-banner';
+import { getLocalDateKey } from '@/src/features/home/check-in-constants';
+import { HYDRATION_SCHEDULE } from '@/src/features/hydration/schedule';
 import { getDatabase } from '@/src/lib/storage/database';
 
 const DEFAULT_SETTINGS: AppSettings = {
-  hydrationReminderEnabled: false,
+  hydrationReminderEnabled: true,
   goodEnoughModeEnabled: false,
   partnerModeEnabled: false,
   onboardingComplete: false,
@@ -239,6 +242,87 @@ export async function addPrescription(prescription: Omit<Prescription, 'id'>): P
   return saveProfile({
     ...profile,
     prescriptions: [...profile.prescriptions, { ...prescription, id: generateId() }],
+  });
+}
+
+export async function addSymptomLog(log: Omit<SymptomLog, 'id'>): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const db = await getDatabase();
+  const id = generateId();
+  await db.runAsync(
+    'INSERT INTO symptom_logs (id, profile_id, symptom, severity, logged_at) VALUES (?, ?, ?, ?, ?)',
+    [id, profile.id, log.symptom, log.severity ?? null, log.loggedAt]
+  );
+  return getProfile();
+}
+
+export async function submitDailyCheckIn(
+  feeling: DailyFeeling,
+  symptoms: CheckInSymptomTag[] = []
+): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const dateKey = getLocalDateKey();
+  const now = new Date().toISOString();
+  const checkIn = {
+    date: dateKey,
+    feeling,
+    symptoms,
+    completedAt: now,
+  };
+
+  const { capacityLevel, goodEnoughModeEnabled } = resolveCapacityFromCheckIn(feeling, symptoms);
+  const dailyCheckIns = { ...(profile.settings.dailyCheckIns ?? {}), [dateKey]: checkIn };
+
+  await saveProfile({
+    ...profile,
+    capacityLevel,
+    settings: {
+      ...profile.settings,
+      goodEnoughModeEnabled,
+      dailyCheckIns,
+    },
+  });
+
+  const db = await getDatabase();
+  for (const symptom of symptoms) {
+    await db.runAsync(
+      'INSERT INTO symptom_logs (id, profile_id, symptom, severity, logged_at) VALUES (?, ?, ?, ?, ?)',
+      [generateId(), profile.id, symptom, null, now]
+    );
+  }
+
+  return getProfile();
+}
+
+export async function dismissHydrationReminder(slotId: string): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const dateKey = getLocalDateKey();
+  const dismissedToday = profile.settings.hydrationDismissedSlots?.[dateKey] ?? [];
+  const acknowledgedSlot = HYDRATION_SCHEDULE.find((slot) => slot.id === slotId);
+  if (!acknowledgedSlot) return profile;
+
+  const acknowledgedMinutes = acknowledgedSlot.hour * 60 + acknowledgedSlot.minute;
+  const slotsToDismiss = HYDRATION_SCHEDULE.filter(
+    (slot) => slot.hour * 60 + slot.minute <= acknowledgedMinutes
+  ).map((slot) => slot.id);
+
+  const hydrationDismissedSlots = {
+    ...(profile.settings.hydrationDismissedSlots ?? {}),
+    [dateKey]: [...new Set([...dismissedToday, ...slotsToDismiss])],
+  };
+
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      hydrationDismissedSlots,
+    },
   });
 }
 

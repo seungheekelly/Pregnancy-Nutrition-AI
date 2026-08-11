@@ -1,5 +1,5 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
-import { colors, fonts, typography } from '@/src/constants/design';
+import { colors, typography } from '@/src/constants/design';
 
 interface ThemedTextProps extends TextProps {
   variant?: 'hero' | 'title' | 'subtitle' | 'body' | 'bodySmall' | 'caption';
@@ -12,7 +12,6 @@ export function ThemedText({ variant = 'body', muted, style, ...props }: ThemedT
       style={[
         styles.base,
         typography[variant],
-        styles.font,
         muted && styles.muted,
         style,
       ]}
@@ -24,9 +23,6 @@ export function ThemedText({ variant = 'body', muted, style, ...props }: ThemedT
 const styles = StyleSheet.create({
   base: {
     color: colors.text,
-  },
-  font: {
-    fontFamily: fonts.body,
   },
   muted: {
     color: colors.textMuted,

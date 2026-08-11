@@ -1,1 +1,1 @@
-export { DIETARY_RESTRICTIONS, type DietaryRestriction } from '@/src/constants/restrictions';
+export { DIETARY_PREFERENCES, DIETARY_RESTRICTIONS, type DietaryPreference, type DietaryRestriction } from '@/src/constants/restrictions';

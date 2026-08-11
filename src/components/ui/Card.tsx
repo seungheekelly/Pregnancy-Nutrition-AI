@@ -1,35 +1,43 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
-import { colors, radius, spacing } from '@/src/constants/design';
+
+import { colors, gradients, radius, shadows, spacing } from '@/src/constants/design';
 
 interface CardProps extends ViewProps {
   onPress?: () => void;
-  variant?: 'default' | 'muted' | 'accent';
+  variant?: 'default' | 'muted' | 'accent' | 'hero' | 'glass';
 }
 
 export function Card({ children, onPress, variant = 'default', style, ...props }: CardProps) {
-  const content = (
-    <View
-      style={[
-        styles.card,
-        variant === 'muted' && styles.muted,
-        variant === 'accent' && styles.accent,
-        style,
-      ]}
-      {...props}
-    >
-      {children}
-    </View>
-  );
+  const inner =
+    variant === 'hero' ? (
+      <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.card, styles.hero, style]}>
+        {children}
+      </LinearGradient>
+    ) : (
+      <View
+        style={[
+          styles.card,
+          variant === 'muted' && styles.muted,
+          variant === 'accent' && styles.accent,
+          variant === 'glass' && styles.glass,
+          style,
+        ]}
+        {...props}
+      >
+        {children}
+      </View>
+    );
 
   if (onPress) {
     return (
       <Pressable onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
-        {content}
+        {inner}
       </Pressable>
     );
   }
 
-  return content;
+  return inner;
 }
 
 const styles = StyleSheet.create({
@@ -38,21 +46,27 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: colors.borderLight,
+    ...shadows.card,
+  },
+  hero: {
+    borderColor: 'rgba(244, 216, 225, 0.6)',
+    padding: spacing.lg,
   },
   muted: {
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surfaceWarm,
+    borderColor: colors.border,
   },
   accent: {
-    backgroundColor: colors.accentLight,
-    borderColor: colors.accent,
+    backgroundColor: colors.surfaceBlush,
+    borderColor: colors.borderLight,
+  },
+  glass: {
+    backgroundColor: colors.glass,
+    borderColor: colors.glassBorder,
   },
   pressed: {
-    opacity: 0.92,
+    opacity: 0.94,
+    transform: [{ scale: 0.995 }],
   },
 });

@@ -18,6 +18,8 @@ export interface ExtractedPrescription {
 
 /** Raw extraction from a single document — before merge. */
 export interface MedicalDocumentExtraction {
+  firstName?: string;
+  lastName?: string;
   displayName?: string;
   dateOfBirth?: string;
   trimester?: 1 | 2 | 3;
@@ -46,6 +48,9 @@ export interface FieldMeta {
 export interface MergedExtraction {
   data: MedicalDocumentExtraction;
   fieldMeta: {
+    firstName?: FieldMeta;
+    lastName?: FieldMeta;
+    displayName?: FieldMeta;
     dueDate?: FieldMeta;
     lmp?: FieldMeta;
     weight?: FieldMeta;

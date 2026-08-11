@@ -8,8 +8,12 @@ Rules:
 - weekOfPregnancy must be a plausible pregnancy week (1–42) if readable.
 - pregnancyType must be "singleton" or "multiples" if stated.
 - labValues / bloodWork: extract any lab test name and value you can read, with unit and reference range when visible.
+- Patient name: look for labels like "Patient Name", "Name", or the name at the top of intake forms and lab reports.
+- firstName and lastName: split the patient's name when both parts are clearly readable. If only a full name is visible, use displayName instead.
 - Return JSON matching this shape exactly:
 {
+  "firstName": string | omitted,
+  "lastName": string | omitted,
   "displayName": string | omitted,
   "dateOfBirth": string | omitted,
   "trimester": 1 | 2 | 3 | omitted,

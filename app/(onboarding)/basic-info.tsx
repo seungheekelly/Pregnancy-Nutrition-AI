@@ -7,20 +7,28 @@ import { Button } from '@/src/components/ui/Button';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
 import { colors, radius, spacing } from '@/src/constants/design';
+import { splitDisplayName } from '@/src/features/onboarding/name-utils';
 import { DIETARY_RESTRICTIONS } from '@/src/features/onboarding/restrictions';
 import { useOnboardingStore } from '@/src/features/onboarding/store';
 
 export default function BasicInfoScreen() {
-  const { draft, setDisplayName, setDateOfBirth, toggleRestriction } = useOnboardingStore();
-  const [name, setName] = useState(draft.displayName);
+  const { draft, setFirstName, setLastName, setDateOfBirth, toggleRestriction } = useOnboardingStore();
+  const initialNames = splitDisplayName(draft.displayName);
+  const [firstName, setFirstNameLocal] = useState(draft.firstName || initialNames.firstName);
+  const [lastName, setLastNameLocal] = useState(draft.lastName || initialNames.lastName);
   const [dob, setDob] = useState(draft.dateOfBirth);
 
   const handleContinue = () => {
-    if (!name.trim()) {
-      Alert.alert('What should we call you?', 'Please enter your name.');
+    if (!firstName.trim()) {
+      Alert.alert('First name needed', 'Please enter your first name.');
       return;
     }
-    setDisplayName(name.trim());
+    if (!lastName.trim()) {
+      Alert.alert('Last name needed', 'Please enter your last name.');
+      return;
+    }
+    setFirstName(firstName.trim());
+    setLastName(lastName.trim());
     setDateOfBirth(dob.trim());
     router.back();
   };
@@ -42,9 +50,17 @@ export default function BasicInfoScreen() {
             style={styles.input}
             placeholder="First name"
             placeholderTextColor={colors.textLight}
-            value={name}
-            onChangeText={setName}
+            value={firstName}
+            onChangeText={setFirstNameLocal}
             autoComplete="name-given"
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Last name"
+            placeholderTextColor={colors.textLight}
+            value={lastName}
+            onChangeText={setLastNameLocal}
+            autoComplete="name-family"
           />
 
           <ThemedText variant="subtitle" style={styles.fieldLabel}>

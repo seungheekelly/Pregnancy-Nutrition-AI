@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useState } from 'react';
+import { SymbolView } from 'expo-symbols';
 
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, radius, spacing } from '@/src/constants/design';
@@ -15,7 +16,7 @@ interface VoiceOrTextInputProps {
   multiline?: boolean;
 }
 
-/** Equal-weight voice (mic) and manual text entry — no error state. */
+/** Text field with optional small mic and add actions inside the input box. */
 export function VoiceOrTextInput({
   label,
   placeholder,
@@ -27,6 +28,7 @@ export function VoiceOrTextInput({
 }: VoiceOrTextInputProps) {
   const [voiceMode, setVoiceMode] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState('');
+  const showMic = Boolean(onVoiceSubmit);
 
   const handleVoiceDone = () => {
     const text = voiceDraft.trim();
@@ -51,21 +53,12 @@ export function VoiceOrTextInput({
           {label}
         </ThemedText>
       ) : null}
-      <View style={styles.row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Voice input"
-          onPress={() => setVoiceMode((v) => !v)}
-          style={[styles.micButton, voiceMode && styles.micButtonActive]}
-        >
-          <ThemedText variant="subtitle" style={styles.micIcon}>
-            🎙
-          </ThemedText>
-        </Pressable>
-        {voiceMode ? (
-          <View style={styles.voicePane}>
+
+      {voiceMode ? (
+        <View style={styles.voicePane}>
+          <View style={styles.inputBox}>
             <TextInput
-              style={[onboardingFieldStyles.input, styles.voiceInput]}
+              style={[styles.textInput, styles.voiceInput]}
               placeholder="Speak or type here…"
               placeholderTextColor={colors.textLight}
               value={voiceDraft}
@@ -73,13 +66,15 @@ export function VoiceOrTextInput({
               multiline
               autoFocus
             />
-            <Pressable onPress={handleVoiceDone} style={styles.voiceDone}>
-              <ThemedText variant="bodySmall" style={styles.voiceDoneText}>
-                Use this
-              </ThemedText>
-            </Pressable>
           </View>
-        ) : (
+          <Pressable onPress={handleVoiceDone} style={styles.voiceDone}>
+            <ThemedText variant="bodySmall" style={styles.voiceDoneText}>
+              Use this
+            </ThemedText>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.inputBox}>
           <TextInput
             style={[onboardingFieldStyles.input, styles.textInput, multiline && styles.textInputMulti]}
             placeholder={placeholder}
@@ -90,8 +85,43 @@ export function VoiceOrTextInput({
             returnKeyType={onSubmit ? 'done' : 'default'}
             multiline={multiline}
           />
-        )}
-      </View>
+          <View style={styles.trailingActions}>
+            {onSubmit ? (
+              <Pressable
+                onPress={handleTextSubmit}
+                style={styles.inlineAction}
+                accessibilityRole="button"
+                accessibilityLabel="Add"
+                hitSlop={6}
+              >
+                <ThemedText variant="caption" style={styles.addIcon}>
+                  +
+                </ThemedText>
+              </Pressable>
+            ) : null}
+            {showMic ? (
+              <Pressable
+                onPress={() => setVoiceMode(true)}
+                style={styles.inlineAction}
+                accessibilityRole="button"
+                accessibilityLabel="Voice input"
+                hitSlop={6}
+              >
+                <SymbolView
+                  name={{ ios: 'mic.fill', android: 'mic', web: 'mic' }}
+                  size={16}
+                  tintColor={colors.textLight}
+                  fallback={
+                    <ThemedText variant="caption" style={styles.micFallback}>
+                      mic
+                    </ThemedText>
+                  }
+                />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -100,38 +130,48 @@ const styles = StyleSheet.create({
   wrap: {
     gap: spacing.xs,
   },
-  row: {
+  inputBox: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  micButton: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.md,
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: radius.sm,
     backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  micButtonActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentLight,
-  },
-  micIcon: {
-    fontSize: 22,
+    paddingRight: spacing.xs,
   },
   textInput: {
     flex: 1,
-    minHeight: 52,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    margin: 0,
+    minHeight: 44,
   },
   textInputMulti: {
     minHeight: 72,
     textAlignVertical: 'top',
+    paddingTop: spacing.sm + 4,
+  },
+  trailingActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  inlineAction: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  micFallback: {
+    color: colors.textLight,
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  addIcon: {
+    color: colors.accentDark,
+    fontSize: 18,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   voicePane: {
-    flex: 1,
     gap: spacing.xs,
   },
   voiceInput: {

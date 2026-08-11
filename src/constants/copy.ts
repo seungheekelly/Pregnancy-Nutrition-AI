@@ -56,14 +56,15 @@ export const copy = {
     createAccountSubtitle: 'A private account just for you — stored only on this device.',
     basicInfoTitle: 'Tell us about you',
     basicInfoSubtitle: 'Just the basics so we can personalize your experience.',
-    scanTitle: 'Add your medical records',
-    scanSubtitle: 'We\'ll read your photos and fill in your profile automatically.',
-    scanHint: 'Add one photo per document — up to 5 at a time.',
+    scanTitle: 'Snap your documents',
+    scanSubtitle:
+      'Submit photos of any prescriptions, lab results, or visit summaries you have on hand to personalize your experience. We\'ll read them and fill in your profile for you.',
+    scanHint: 'Add one photo for each document.',
     scanProgressPreparing: 'Preparing to read your documents…',
     scanProgressReading: 'Reading page {current} of {total}…',
     scanTimeoutNotice: 'Reading timed out — you can add your details manually on the next screen.',
     scanCloudNotice:
-      'Upload your photos, then tap Scan documents. We\'ll read them and fill in what we find.',
+      'Upload your photos, then tap Scan files. We\'ll read them and fill in what we find.',
     scanServiceUnavailableNotice:
       'Document scanning isn\'t available right now. You can add your details manually on the next screen.',
     scanNetworkErrorNotice:
@@ -101,4 +102,5 @@ export const copy = {
     voiceExample: '"I only managed crackers and ginger tea, couldn\'t do more."',
     retroactive: 'Tell us about now, or about earlier today — whenever works.',
   },
+
 } as const;

@@ -1,51 +1,39 @@
 import { Tabs } from 'expo-router';
-import { Platform } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { colors } from '@/src/constants/design';
+import { TabBarOverlayProvider, TabBarSlot } from '@/src/components/navigation/TabBarOverlay';
 
 export default function TabLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-        },
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        headerShadowVisible: false,
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarLabel: 'Home',
+    <TabBarOverlayProvider>
+      <Tabs
+        tabBar={(props) => <TabBarSlot {...props} />}
+        screenOptions={{
+          headerShown: false,
+          tabBarShowLabel: false,
+          sceneStyle: { backgroundColor: 'transparent' },
+          tabBarStyle: styles.hiddenTabBar,
         }}
-      />
-      <Tabs.Screen
-        name="log"
-        options={{
-          title: 'Log',
-          tabBarLabel: 'Log',
-        }}
-      />
-      <Tabs.Screen
-        name="learn"
-        options={{
-          title: 'Learn',
-          tabBarLabel: 'Learn',
-        }}
-      />
-      <Tabs.Screen
-        name="ask"
-        options={{
-          title: 'Ask',
-          tabBarLabel: 'Ask',
-        }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen name="index" options={{ title: 'Home' }} />
+        <Tabs.Screen name="recipes" options={{ title: 'Recipes' }} />
+        <Tabs.Screen name="log" options={{ title: 'Log' }} />
+        <Tabs.Screen name="ask" options={{ title: 'Ask' }} />
+        <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+        <Tabs.Screen name="learn" options={{ href: null }} />
+      </Tabs>
+    </TabBarOverlayProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  hiddenTabBar: {
+    display: 'none',
+    height: 0,
+    minHeight: 0,
+    backgroundColor: 'transparent',
+    borderTopWidth: 0,
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+});

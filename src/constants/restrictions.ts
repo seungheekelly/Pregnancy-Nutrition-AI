@@ -1,8 +1,13 @@
-export const DIETARY_RESTRICTIONS = [
+export const DIETARY_PREFERENCES = [
+  'None',
   'Vegetarian',
   'Vegan',
+  'Pescatarian',
   'Gluten-free',
   'Dairy-free',
+  'Lactose intolerance',
+  'Keto',
+  'Low carb',
   'Nut allergy',
   'Low sodium',
   'Gestational diabetes',
@@ -10,4 +15,8 @@ export const DIETARY_RESTRICTIONS = [
   'Kosher',
 ] as const;
 
-export type DietaryRestriction = (typeof DIETARY_RESTRICTIONS)[number];
+/** @deprecated Use DIETARY_PREFERENCES */
+export const DIETARY_RESTRICTIONS = DIETARY_PREFERENCES;
+
+export type DietaryPreference = (typeof DIETARY_PREFERENCES)[number];
+export type DietaryRestriction = DietaryPreference;

@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
-import { colors, radius, spacing } from '@/src/constants/design';
+
 import { ThemedText } from '@/src/components/ui/ThemedText';
+import { colors, radius, spacing } from '@/src/constants/design';
 
 interface StateBadgeProps {
   label: string;
@@ -26,19 +27,21 @@ export function StateBadge({ label, variant = 'default' }: StateBadgeProps) {
 const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.accentLight,
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
   gentle: {
-    backgroundColor: colors.warmLight,
+    backgroundColor: colors.surfaceBlush,
   },
   muted: {
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surfaceWarm,
   },
   text: {
-    color: colors.accentDark,
+    color: colors.text,
     fontWeight: '500',
   },
 });

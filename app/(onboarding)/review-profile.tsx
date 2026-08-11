@@ -1,11 +1,14 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConfirmableChipList } from '@/src/components/onboarding/ConfirmableChipList';
+import { AddMoreButton, CancelAddButton } from '@/src/components/onboarding/AddMoreButton';
 import { OnboardingHeader } from '@/src/components/onboarding/OnboardingHeader';
 import { OnboardingStep } from '@/src/components/onboarding/OnboardingStep';
 import { onboardingFieldStyles } from '@/src/components/onboarding/onboarding-styles';
+import { ReviewListRow } from '@/src/components/onboarding/ReviewListRow';
+import { SectionLabel } from '@/src/components/onboarding/SectionLabel';
 import { VoiceOrTextInput } from '@/src/components/onboarding/VoiceOrTextInput';
 import { Screen } from '@/src/components/layout/Screen';
 import { Button } from '@/src/components/ui/Button';
@@ -21,11 +24,14 @@ import {
   medicationsResolved,
   showPrefilledDueDate,
   showPrefilledPregnancyType,
-  showPrefilledWeightHeight,
 } from '@/src/features/onboarding/review-essentials';
 import { buildScanReviewSummary } from '@/src/features/onboarding/scan-review-summary';
-import { DIETARY_RESTRICTIONS } from '@/src/features/onboarding/restrictions';
+import { DIETARY_PREFERENCES } from '@/src/features/onboarding/restrictions';
+import { splitDisplayName } from '@/src/features/onboarding/name-utils';
+import { inferPregnancyTiming, TRIMESTER_OPTIONS } from '@/src/features/onboarding/pregnancy-dates';
+import { useBioTwinStore } from '@/src/features/bio-twin/store';
 import { useOnboardingStore } from '@/src/features/onboarding/store';
+import { confirmDelete } from '@/src/lib/confirm-delete';
 import type { ActivityLevel, PregnancyType } from '@/src/types';
 
 const PREGNANCY_TYPE_OPTIONS: { value: PregnancyType; label: string }[] = [
@@ -39,19 +45,6 @@ const ACTIVITY_OPTIONS: { value: ActivityLevel; label: string }[] = [
   { value: 'moderate', label: 'Moderately active' },
   { value: 'active', label: 'Very active' },
 ];
-
-function SectionLabel({ title, tier }: { title: string; tier: 'essential' | 'recommended' }) {
-  return (
-    <View style={styles.sectionLabelRow}>
-      <ThemedText variant="subtitle">{title}</ThemedText>
-      <View style={[styles.tierBadge, tier === 'essential' ? styles.tierEssential : styles.tierRecommended]}>
-        <ThemedText variant="caption" style={tier === 'essential' ? styles.tierEssentialText : styles.tierRecommendedText}>
-          {tier === 'essential' ? 'Essential' : 'Recommended'}
-        </ThemedText>
-      </View>
-    </View>
-  );
-}
 
 function NoneConfirmButton({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
@@ -67,8 +60,12 @@ function NoneConfirmButton({ label, selected, onPress }: { label: string; select
 export default function ReviewProfileScreen() {
   const {
     draft,
+    setFirstName,
+    setLastName,
+    setDateOfBirth,
     setDueDate,
     setLmp,
+    setTrimester,
     setWeight,
     setHeight,
     setPregnancyType,
@@ -85,10 +82,19 @@ export default function ReviewProfileScreen() {
     confirmConditionsNone,
     addPrescription,
     removePrescription,
+    updatePrescription,
     confirmMedicationsNone,
+    addLabResult,
     removeLabResult,
+    updateLabResult,
   } = useOnboardingStore();
+  const saveProfileProgress = useBioTwinStore((s) => s.saveProfileProgress);
+  const [saving, setSaving] = useState(false);
 
+  const initialNames = splitDisplayName(draft.displayName);
+  const [firstNameInput, setFirstNameInput] = useState(draft.firstName || initialNames.firstName);
+  const [lastNameInput, setLastNameInput] = useState(draft.lastName || initialNames.lastName);
+  const [dobInput, setDobInput] = useState(draft.dateOfBirth ?? '');
   const [dueDateInput, setDueDateInput] = useState(draft.dueDate ?? '');
   const [lmpInput, setLmpInput] = useState(draft.lmp ?? '');
   const [weightInput, setWeightInput] = useState(draft.weight ?? '');
@@ -96,16 +102,38 @@ export default function ReviewProfileScreen() {
   const [medInput, setMedInput] = useState('');
   const [allergyInput, setAllergyInput] = useState('');
   const [conditionInput, setConditionInput] = useState('');
+  const [labNameInput, setLabNameInput] = useState('');
+  const [labValueInput, setLabValueInput] = useState('');
   const [regionInput, setRegionInput] = useState(draft.regionCuisine ?? '');
+  const [showAllergyAdd, setShowAllergyAdd] = useState(false);
+  const [showConditionAdd, setShowConditionAdd] = useState(false);
+  const [showMedAdd, setShowMedAdd] = useState(false);
+  const [showLabAdd, setShowLabAdd] = useState(false);
+  const [editingMedId, setEditingMedId] = useState<string | null>(null);
+  const [editingLabId, setEditingLabId] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
+      const names = splitDisplayName(draft.displayName);
+      setFirstNameInput(draft.firstName || names.firstName);
+      setLastNameInput(draft.lastName || names.lastName);
+      setDobInput(draft.dateOfBirth ?? '');
       setDueDateInput(draft.dueDate ?? '');
       setLmpInput(draft.lmp ?? '');
       setWeightInput(draft.weight ?? '');
       setHeightInput(draft.height ?? '');
       setRegionInput(draft.regionCuisine ?? '');
-    }, [draft.dueDate, draft.lmp, draft.weight, draft.height, draft.regionCuisine])
+    }, [
+      draft.firstName,
+      draft.lastName,
+      draft.displayName,
+      draft.dateOfBirth,
+      draft.dueDate,
+      draft.lmp,
+      draft.weight,
+      draft.height,
+      draft.regionCuisine,
+    ])
   );
 
   const snapshot = {
@@ -126,27 +154,89 @@ export default function ReviewProfileScreen() {
 
   const scanSummaryLines = buildScanReviewSummary(draft);
   const essentialsFilled = countFilledEssentials(snapshot);
+  const trimesterFromScan = Boolean(draft.extractionMeta.trimester?.fromScan);
 
-  const handleContinue = () => {
+  const inferredTiming = useMemo(
+    () =>
+      inferPregnancyTiming({
+        lmp: lmpInput || draft.lmp,
+        dueDate: dueDateInput || draft.dueDate,
+      }),
+    [lmpInput, dueDateInput, draft.lmp, draft.dueDate]
+  );
+
+  useEffect(() => {
+    if (trimesterFromScan) return;
+    if (!inferredTiming) return;
+    if (
+      draft.trimester === inferredTiming.trimester &&
+      draft.weekOfPregnancy === inferredTiming.weekOfPregnancy
+    ) {
+      return;
+    }
+    setTrimester(inferredTiming.trimester, inferredTiming.weekOfPregnancy);
+  }, [
+    inferredTiming,
+    trimesterFromScan,
+    draft.trimester,
+    draft.weekOfPregnancy,
+    setTrimester,
+  ]);
+
+  const handleSaveProfile = async () => {
+    setFirstName(firstNameInput.trim());
+    setLastName(lastNameInput.trim());
+    setDateOfBirth(dobInput.trim());
     setDueDate(dueDateInput.trim());
     setLmp(lmpInput.trim());
+
+    if (!trimesterFromScan) {
+      const timing = inferPregnancyTiming({
+        lmp: lmpInput.trim() || draft.lmp,
+        dueDate: dueDateInput.trim() || draft.dueDate,
+      });
+      if (timing) setTrimester(timing.trimester, timing.weekOfPregnancy);
+    }
+
     setWeight(weightInput.trim());
     setHeight(heightInput.trim());
     setRegionCuisine(regionInput.trim());
 
-    if (hasBlockingEssentials(snapshot)) {
-      Alert.alert('A few essentials left', copy.onboarding.reviewEssentialsHint);
+    if (!firstNameInput.trim() || !lastNameInput.trim()) {
+      Alert.alert('Name needed', 'Please enter your first and last name.');
       return;
     }
 
-    router.push('/(onboarding)/complete');
+    setSaving(true);
+    try {
+      await saveProfileProgress(useOnboardingStore.getState().toProfileInput());
+
+      if (hasBlockingEssentials(snapshot)) {
+        Alert.alert(
+          'Profile saved',
+          'You can finish the remaining details anytime from Settings → Edit profile.'
+        );
+      }
+
+      router.replace('/(tabs)');
+    } catch {
+      Alert.alert('Could not save', 'Something went wrong while saving your profile. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const addMedicationFromInput = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    addPrescription({ name: trimmed });
+    if (editingMedId) {
+      updatePrescription(editingMedId, { name: trimmed });
+      setEditingMedId(null);
+    } else {
+      addPrescription({ name: trimmed });
+    }
     setMedInput('');
+    setShowMedAdd(false);
   };
 
   const addAllergyFromInput = (text: string) => {
@@ -154,6 +244,7 @@ export default function ReviewProfileScreen() {
     if (!trimmed) return;
     addAllergy(trimmed, false);
     setAllergyInput('');
+    setShowAllergyAdd(false);
   };
 
   const addConditionFromInput = (text: string) => {
@@ -161,6 +252,58 @@ export default function ReviewProfileScreen() {
     if (!trimmed) return;
     addMedicalCondition(trimmed, false);
     setConditionInput('');
+    setShowConditionAdd(false);
+  };
+
+  const addLabFromInputs = () => {
+    const name = labNameInput.trim();
+    const value = labValueInput.trim();
+    if (!name || !value) return;
+    if (editingLabId) {
+      updateLabResult(editingLabId, { name, value });
+      setEditingLabId(null);
+    } else {
+      addLabResult({ name, value });
+    }
+    setLabNameInput('');
+    setLabValueInput('');
+    setShowLabAdd(false);
+  };
+
+  const startEditMedication = (id: string, name: string) => {
+    setEditingMedId(id);
+    setMedInput(name);
+    setShowMedAdd(true);
+  };
+
+  const startEditLab = (id: string, name: string, value: string) => {
+    setEditingLabId(id);
+    setLabNameInput(name);
+    setLabValueInput(value);
+    setShowLabAdd(true);
+  };
+
+  const cancelAllergyAdd = () => {
+    setShowAllergyAdd(false);
+    setAllergyInput('');
+  };
+
+  const cancelConditionAdd = () => {
+    setShowConditionAdd(false);
+    setConditionInput('');
+  };
+
+  const cancelMedAdd = () => {
+    setShowMedAdd(false);
+    setMedInput('');
+    setEditingMedId(null);
+  };
+
+  const cancelLabAdd = () => {
+    setShowLabAdd(false);
+    setLabNameInput('');
+    setLabValueInput('');
+    setEditingLabId(null);
   };
 
   return (
@@ -196,34 +339,62 @@ export default function ReviewProfileScreen() {
           )}
 
           <Card style={styles.section}>
-            <SectionLabel title="Due date or last period" tier="essential" />
+            <View style={styles.twoColRow}>
+              <View style={styles.twoColItem}>
+                <VoiceOrTextInput
+                  label="First name"
+                  placeholder="First name"
+                  value={firstNameInput}
+                  onChangeText={setFirstNameInput}
+                  onVoiceSubmit={setFirstNameInput}
+                />
+              </View>
+              <View style={styles.twoColItem}>
+                <VoiceOrTextInput
+                  label="Last name"
+                  placeholder="Last name"
+                  value={lastNameInput}
+                  onChangeText={setLastNameInput}
+                  onVoiceSubmit={setLastNameInput}
+                />
+              </View>
+            </View>
+            <VoiceOrTextInput
+              label="Date of birth"
+              placeholder="MM / DD / YYYY"
+              value={dobInput}
+              onChangeText={setDobInput}
+              onVoiceSubmit={setDobInput}
+            />
+          </Card>
+
+          <Card style={styles.section}>
+            <SectionLabel title="Estimated due date or Last Menstrual Period" tier="required" />
             {showPrefilledDueDate(snapshot) ? (
               <View style={styles.prefilledBlock}>
                 {dueDateInput || draft.dueDate ? (
                   <View style={styles.prefilledRow}>
                     <ThemedText variant="bodySmall" muted>
-                      Due date
+                      Estimated due date
                     </ThemedText>
-                    <TextInput
-                      style={onboardingFieldStyles.input}
+                    <VoiceOrTextInput
+                      placeholder="MM / DD / YYYY"
                       value={dueDateInput}
                       onChangeText={setDueDateInput}
-                      placeholder="MM / DD / YYYY"
-                      placeholderTextColor={colors.textLight}
+                      onVoiceSubmit={setDueDateInput}
                     />
                   </View>
                 ) : null}
                 {lmpInput || draft.lmp ? (
                   <View style={styles.prefilledRow}>
                     <ThemedText variant="bodySmall" muted>
-                      Last menstrual period
+                      Last Menstrual Period
                     </ThemedText>
-                    <TextInput
-                      style={onboardingFieldStyles.input}
+                    <VoiceOrTextInput
+                      placeholder="MM / DD / YYYY"
                       value={lmpInput}
                       onChangeText={setLmpInput}
-                      placeholder="MM / DD / YYYY"
-                      placeholderTextColor={colors.textLight}
+                      onVoiceSubmit={setLmpInput}
                     />
                   </View>
                 ) : null}
@@ -231,91 +402,186 @@ export default function ReviewProfileScreen() {
             ) : (
               <View style={styles.emptyBlock}>
                 <VoiceOrTextInput
-                  placeholder="Due date (MM / DD / YYYY)"
+                  label="Estimated due date"
+                  placeholder="MM / DD / YYYY"
                   value={dueDateInput}
                   onChangeText={setDueDateInput}
                   onVoiceSubmit={setDueDateInput}
                 />
                 <VoiceOrTextInput
-                  label="Or last period"
-                  placeholder="LMP (MM / DD / YYYY)"
+                  label="Last Menstrual Period"
+                  placeholder="MM / DD / YYYY"
                   value={lmpInput}
                   onChangeText={setLmpInput}
                   onVoiceSubmit={setLmpInput}
                 />
               </View>
             )}
+
+            <View style={styles.trimesterBlock}>
+              <ThemedText variant="bodySmall" muted>
+                Trimester
+              </ThemedText>
+              {trimesterFromScan ? (
+                <ThemedText variant="caption" muted>
+                  From your documents · Week {draft.weekOfPregnancy}
+                </ThemedText>
+              ) : inferredTiming ? (
+                <ThemedText variant="caption" muted>
+                  Calculated from your{' '}
+                  {inferredTiming.source === 'lmp' ? 'Last Menstrual Period' : 'estimated due date'} · Week{' '}
+                  {inferredTiming.weekOfPregnancy}
+                </ThemedText>
+              ) : (
+                <ThemedText variant="caption" muted>
+                  Enter a due date or Last Menstrual Period to calculate, or select manually.
+                </ThemedText>
+              )}
+              <View style={styles.optionRow}>
+                {TRIMESTER_OPTIONS.map((option) => (
+                  <Pressable
+                    key={option.value}
+                    onPress={() => setTrimester(option.value, draft.weekOfPregnancy)}
+                    style={[styles.optionChip, draft.trimester === option.value && styles.optionChipSelected]}
+                  >
+                    <ThemedText
+                      variant="bodySmall"
+                      style={draft.trimester === option.value && styles.optionChipTextSelected}
+                    >
+                      {option.label}
+                    </ThemedText>
+                    <ThemedText variant="caption" muted style={styles.trimesterWeeks}>
+                      {option.weeks}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
           </Card>
 
           <Card style={styles.section}>
-            <SectionLabel title="Weight and height" tier="essential" />
-            {showPrefilledWeightHeight(snapshot) ? (
-              <View style={styles.prefilledBlock}>
-                {(weightInput || draft.weight) && (
-                  <View style={styles.prefilledRow}>
-                    <ThemedText variant="bodySmall" muted>
-                      Weight
-                    </ThemedText>
-                    <TextInput
-                      style={onboardingFieldStyles.input}
-                      value={weightInput}
-                      onChangeText={setWeightInput}
-                      placeholder="e.g. 145 lbs"
-                      placeholderTextColor={colors.textLight}
-                    />
-                  </View>
-                )}
-                {(heightInput || draft.height) && (
-                  <View style={styles.prefilledRow}>
-                    <ThemedText variant="bodySmall" muted>
-                      Height
-                    </ThemedText>
-                    <TextInput
-                      style={onboardingFieldStyles.input}
-                      value={heightInput}
-                      onChangeText={setHeightInput}
-                      placeholder={'e.g. 5\'6"'}
-                      placeholderTextColor={colors.textLight}
-                    />
-                  </View>
-                )}
-                {!weightInput && !draft.weight && (
-                  <VoiceOrTextInput
-                    placeholder="Weight (e.g. 145 lbs)"
-                    value={weightInput}
-                    onChangeText={setWeightInput}
-                    onVoiceSubmit={setWeightInput}
-                  />
-                )}
-                {!heightInput && !draft.height && (
-                  <VoiceOrTextInput
-                    placeholder={'Height (e.g. 5\'6")'}
-                    value={heightInput}
-                    onChangeText={setHeightInput}
-                    onVoiceSubmit={setHeightInput}
-                  />
-                )}
+            <SectionLabel title="Allergies" tier="safety-critical" />
+            <ConfirmableChipList
+              items={draft.allergies}
+              onConfirm={confirmAllergy}
+              onRemove={(id) => confirmDelete(() => removeAllergy(id))}
+            />
+            {!allergiesResolved(snapshot) ? (
+              <NoneConfirmButton
+                label="No known allergies"
+                selected={draft.allergiesNoneConfirmed}
+                onPress={confirmAllergiesNone}
+              />
+            ) : null}
+            {showAllergyAdd || !allergiesResolved(snapshot) ? (
+              <View style={styles.addFieldBlock}>
+                <VoiceOrTextInput
+                  placeholder="Add an allergy"
+                  value={allergyInput}
+                  onChangeText={setAllergyInput}
+                  onVoiceSubmit={addAllergyFromInput}
+                  onSubmit={addAllergyFromInput}
+                />
+                {showAllergyAdd ? <CancelAddButton onPress={cancelAllergyAdd} /> : null}
               </View>
             ) : (
-              <View style={styles.emptyBlock}>
+              <AddMoreButton onPress={() => setShowAllergyAdd(true)} />
+            )}
+          </Card>
+
+          <Card style={styles.section}>
+            <SectionLabel title="Medical conditions" tier="safety-critical" />
+            <ConfirmableChipList
+              items={draft.medicalConditions}
+              onConfirm={confirmMedicalCondition}
+              onRemove={(id) => confirmDelete(() => removeMedicalCondition(id))}
+            />
+            {!conditionsResolved(snapshot) ? (
+              <NoneConfirmButton
+                label="No conditions to note"
+                selected={draft.conditionsNoneConfirmed}
+                onPress={confirmConditionsNone}
+              />
+            ) : null}
+            {showConditionAdd || !conditionsResolved(snapshot) ? (
+              <View style={styles.addFieldBlock}>
                 <VoiceOrTextInput
-                  placeholder="Weight (e.g. 145 lbs)"
+                  placeholder="Add a condition"
+                  value={conditionInput}
+                  onChangeText={setConditionInput}
+                  onVoiceSubmit={addConditionFromInput}
+                  onSubmit={addConditionFromInput}
+                />
+                {showConditionAdd ? <CancelAddButton onPress={cancelConditionAdd} /> : null}
+              </View>
+            ) : (
+              <AddMoreButton onPress={() => setShowConditionAdd(true)} />
+            )}
+          </Card>
+
+          <Card style={styles.section}>
+            <SectionLabel title="Medications & supplements" tier="safety-critical" />
+            {draft.prescriptions.length > 0 ? (
+              <View style={styles.listBlock}>
+                {draft.prescriptions.map((rx) => (
+                  <ReviewListRow
+                    key={rx.id}
+                    label={`${rx.name}${rx.dosage ? ` — ${rx.dosage}` : ''}`}
+                    onEdit={() => startEditMedication(rx.id, rx.name)}
+                    onRemove={() => confirmDelete(() => removePrescription(rx.id))}
+                  />
+                ))}
+              </View>
+            ) : null}
+            {!medicationsResolved(snapshot) ? (
+              <NoneConfirmButton
+                label="No medications or supplements"
+                selected={draft.medicationsNoneConfirmed}
+                onPress={confirmMedicationsNone}
+              />
+            ) : null}
+            {showMedAdd || !medicationsResolved(snapshot) ? (
+              <View style={styles.addFieldBlock}>
+                <VoiceOrTextInput
+                  placeholder={editingMedId ? 'Edit medication or supplement' : 'Add a medication or supplement'}
+                  value={medInput}
+                  onChangeText={setMedInput}
+                  onVoiceSubmit={addMedicationFromInput}
+                  onSubmit={addMedicationFromInput}
+                />
+                {showMedAdd ? <CancelAddButton onPress={cancelMedAdd} /> : null}
+              </View>
+            ) : (
+              <AddMoreButton onPress={() => setShowMedAdd(true)} />
+            )}
+          </Card>
+
+          <Card style={styles.section}>
+            <SectionLabel title="Weight & height" tier="improves-accuracy" />
+            <View style={styles.twoColRow}>
+              <View style={styles.twoColItem}>
+                <VoiceOrTextInput
+                  label="Weight"
+                  placeholder="e.g. 145 lbs"
                   value={weightInput}
                   onChangeText={setWeightInput}
                   onVoiceSubmit={setWeightInput}
                 />
+              </View>
+              <View style={styles.twoColItem}>
                 <VoiceOrTextInput
-                  placeholder={'Height (e.g. 5\'6")'}
+                  label="Height"
+                  placeholder={'e.g. 5\'6"'}
                   value={heightInput}
                   onChangeText={setHeightInput}
                   onVoiceSubmit={setHeightInput}
                 />
               </View>
-            )}
+            </View>
           </Card>
 
           <Card style={styles.section}>
-            <SectionLabel title="Singleton or multiples" tier="essential" />
+            <SectionLabel title="Singleton or multiples" tier="improves-accuracy" />
             {showPrefilledPregnancyType(snapshot) && draft.pregnancyType ? (
               <View style={styles.optionRow}>
                 {PREGNANCY_TYPE_OPTIONS.map((opt) => (
@@ -353,106 +619,21 @@ export default function ReviewProfileScreen() {
           </Card>
 
           <Card style={styles.section}>
-            <SectionLabel title="Allergies" tier="essential" />
-            <ConfirmableChipList
-              items={draft.allergies}
-              onConfirm={confirmAllergy}
-              onRemove={removeAllergy}
-            />
-            {!allergiesResolved(snapshot) ? (
-              <>
-                <NoneConfirmButton
-                  label="No known allergies"
-                  selected={draft.allergiesNoneConfirmed}
-                  onPress={confirmAllergiesNone}
-                />
-                <VoiceOrTextInput
-                  placeholder="Add an allergy"
-                  value={allergyInput}
-                  onChangeText={setAllergyInput}
-                  onVoiceSubmit={addAllergyFromInput}
-                  onSubmit={addAllergyFromInput}
-                />
-              </>
-            ) : null}
-          </Card>
-
-          <Card style={styles.section}>
-            <SectionLabel title="Medical conditions" tier="essential" />
-            <ConfirmableChipList
-              items={draft.medicalConditions}
-              onConfirm={confirmMedicalCondition}
-              onRemove={removeMedicalCondition}
-            />
-            {!conditionsResolved(snapshot) ? (
-              <>
-                <NoneConfirmButton
-                  label="No conditions to note"
-                  selected={draft.conditionsNoneConfirmed}
-                  onPress={confirmConditionsNone}
-                />
-                <VoiceOrTextInput
-                  placeholder="Add a condition"
-                  value={conditionInput}
-                  onChangeText={setConditionInput}
-                  onVoiceSubmit={addConditionFromInput}
-                  onSubmit={addConditionFromInput}
-                />
-              </>
-            ) : null}
-          </Card>
-
-          <Card style={styles.section}>
-            <SectionLabel title="Medications and supplements" tier="essential" />
-            {draft.prescriptions.length > 0 ? (
-              <View style={styles.listBlock}>
-                {draft.prescriptions.map((rx) => (
-                  <Pressable key={rx.id} onLongPress={() => removePrescription(rx.id)} style={styles.listItem}>
-                    <ThemedText variant="bodySmall">
-                      {rx.name}
-                      {rx.dosage ? ` — ${rx.dosage}` : ''}
-                    </ThemedText>
-                  </Pressable>
-                ))}
-                <ThemedText variant="caption" muted>
-                  Long-press to remove
-                </ThemedText>
-              </View>
-            ) : null}
-            {!medicationsResolved(snapshot) ? (
-              <>
-                <NoneConfirmButton
-                  label="No medications or supplements"
-                  selected={draft.medicationsNoneConfirmed}
-                  onPress={confirmMedicationsNone}
-                />
-                <VoiceOrTextInput
-                  placeholder="Add a medication or supplement"
-                  value={medInput}
-                  onChangeText={setMedInput}
-                  onVoiceSubmit={addMedicationFromInput}
-                  onSubmit={addMedicationFromInput}
-                />
-              </>
-            ) : null}
-          </Card>
-
-          <Card style={styles.section}>
-            <SectionLabel title="Dietary restrictions" tier="essential" />
+            <SectionLabel title="Dietary preference" tier="improves-accuracy" />
             <ThemedText variant="bodySmall" muted>
               Select anything that applies — this is not read from your documents.
             </ThemedText>
             <View style={styles.chipGrid}>
-              {DIETARY_RESTRICTIONS.map((restriction) => {
-                const selected = draft.dietaryRestrictions.includes(restriction);
+              {DIETARY_PREFERENCES.map((preference) => {
+                const selected = draft.dietaryRestrictions.includes(preference);
                 return (
                   <Pressable
-                    key={restriction}
-                    onPress={() => toggleRestriction(restriction)}
+                    key={preference}
+                    onPress={() => toggleRestriction(preference)}
                     style={[styles.optionChip, selected && styles.optionChipSelected]}
                   >
                     <ThemedText variant="bodySmall" style={selected && styles.optionChipTextSelected}>
-                      {restriction}
+                      {preference}
                     </ThemedText>
                   </Pressable>
                 );
@@ -460,34 +641,50 @@ export default function ReviewProfileScreen() {
             </View>
           </Card>
 
-          <ThemedText variant="caption" muted style={styles.recommendedHeading}>
-            Optional — helps us personalize further
-          </ThemedText>
-
           <Card style={styles.section}>
-            <SectionLabel title="Lab values" tier="recommended" />
+            <SectionLabel title="Lab values" tier="nice-to-have" />
             {draft.bloodWork.length > 0 ? (
               <View style={styles.listBlock}>
                 {draft.bloodWork.map((lab) => (
-                  <Pressable key={lab.id} onLongPress={() => removeLabResult(lab.id)} style={styles.listItem}>
-                    <ThemedText variant="bodySmall">
-                      {lab.name}: {lab.value}
-                      {lab.unit ? ` ${lab.unit}` : ''}
-                      {lab.referenceRange ? ` (ref ${lab.referenceRange})` : ''}
-                      {lab.flaggedAbnormal ? ' • flagged' : ''}
-                    </ThemedText>
-                  </Pressable>
+                  <ReviewListRow
+                    key={lab.id}
+                    label={`${lab.name}: ${lab.value}${lab.unit ? ` ${lab.unit}` : ''}${lab.referenceRange ? ` (ref ${lab.referenceRange})` : ''}${lab.flaggedAbnormal ? ' • flagged' : ''}`}
+                    onEdit={() => startEditLab(lab.id, lab.name, lab.value)}
+                    onRemove={() => confirmDelete(() => removeLabResult(lab.id))}
+                  />
                 ))}
               </View>
             ) : (
               <ThemedText variant="bodySmall" muted>
-                None added yet — you can add these later.
+                None added yet — tap add more below or skip for now.
               </ThemedText>
+            )}
+            {showLabAdd ? (
+              <View style={styles.addFieldBlock}>
+                <VoiceOrTextInput
+                  label="Test name"
+                  placeholder="e.g. Hemoglobin"
+                  value={labNameInput}
+                  onChangeText={setLabNameInput}
+                  onVoiceSubmit={setLabNameInput}
+                />
+                <VoiceOrTextInput
+                  label="Value"
+                  placeholder="e.g. 11.2 g/dL"
+                  value={labValueInput}
+                  onChangeText={setLabValueInput}
+                  onVoiceSubmit={setLabValueInput}
+                  onSubmit={addLabFromInputs}
+                />
+                <CancelAddButton onPress={cancelLabAdd} />
+              </View>
+            ) : (
+              <AddMoreButton onPress={() => setShowLabAdd(true)} />
             )}
           </Card>
 
           <Card style={styles.section}>
-            <SectionLabel title="Activity level" tier="recommended" />
+            <SectionLabel title="Activity level" tier="nice-to-have" />
             <View style={styles.chipGrid}>
               {ACTIVITY_OPTIONS.map((opt) => (
                 <Pressable
@@ -504,22 +701,30 @@ export default function ReviewProfileScreen() {
           </Card>
 
           <Card style={styles.section}>
-            <SectionLabel title="Region or cuisine" tier="recommended" />
+            <SectionLabel title="Cuisine or region" tier="nice-to-have" />
             <VoiceOrTextInput
               placeholder="e.g. Korean-American, Mediterranean"
               value={regionInput}
               onChangeText={setRegionInput}
+              onVoiceSubmit={setRegionInput}
             />
           </Card>
 
           <View style={onboardingFieldStyles.actions}>
-            <Button
-              title="Save and finish setup"
-              variant="cta"
-              size="lg"
-              style={onboardingFieldStyles.cta}
-              onPress={handleContinue}
-            />
+            {saving ? (
+              <ActivityIndicator color={colors.accent} />
+            ) : (
+              <Button
+                title="Save profile"
+                variant="cta"
+                size="lg"
+                style={onboardingFieldStyles.cta}
+                onPress={() => void handleSaveProfile()}
+              />
+            )}
+            <ThemedText variant="caption" muted style={styles.saveHint}>
+              Save now and finish the rest later from Settings.
+            </ThemedText>
           </View>
         </View>
       </ScrollView>
@@ -541,33 +746,13 @@ const styles = StyleSheet.create({
   scanBanner: {
     gap: spacing.xs,
   },
-  sectionLabelRow: {
+  twoColRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  tierBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.full,
-  },
-  tierEssential: {
-    backgroundColor: colors.accentLight,
-  },
-  tierRecommended: {
-    backgroundColor: colors.surfaceMuted,
-  },
-  tierEssentialText: {
-    color: colors.accentDark,
-  },
-  tierRecommendedText: {
-    color: colors.textLight,
-  },
-  recommendedHeading: {
-    marginTop: spacing.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+  twoColItem: {
+    flex: 1,
+    minWidth: 0,
   },
   prefilledBlock: {
     gap: spacing.sm,
@@ -577,6 +762,17 @@ const styles = StyleSheet.create({
   },
   emptyBlock: {
     gap: spacing.sm,
+  },
+  trimesterBlock: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  trimesterWeeks: {
+    marginTop: 2,
+    textAlign: 'center',
   },
   optionRow: {
     flexDirection: 'row',
@@ -595,6 +791,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+    alignItems: 'center',
   },
   optionChipSelected: {
     borderColor: colors.accent,
@@ -625,7 +822,10 @@ const styles = StyleSheet.create({
   listBlock: {
     gap: spacing.xs,
   },
-  listItem: {
-    paddingVertical: spacing.xs,
+  addFieldBlock: {
+    gap: spacing.xs,
+  },
+  saveHint: {
+    textAlign: 'center',
   },
 });

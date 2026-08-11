@@ -1,5 +1,7 @@
+import { combineName, splitDisplayName } from '@/src/features/onboarding/name-utils';
+import { inferPregnancyTiming, trimesterFromWeek } from '@/src/features/onboarding/pregnancy-dates';
 import { create } from 'zustand';
-import type { BioDigitalTwinInput } from '@/src/features/bio-twin/types';
+import type { BioDigitalTwin, BioDigitalTwinInput } from '@/src/features/bio-twin/types';
 import type { FieldMeta, MergedExtraction } from '@/src/lib/ai/extraction-types';
 import type {
   ActivityLevel,
@@ -11,6 +13,9 @@ import type {
 } from '@/src/types';
 
 interface ExtractionFieldMeta {
+  firstName?: FieldMeta;
+  lastName?: FieldMeta;
+  displayName?: FieldMeta;
   dueDate?: FieldMeta;
   lmp?: FieldMeta;
   weight?: FieldMeta;
@@ -26,6 +31,8 @@ interface ExtractionFieldMeta {
 
 interface OnboardingDraft {
   email: string;
+  firstName: string;
+  lastName: string;
   displayName: string;
   dateOfBirth: string;
   trimester: Trimester;
@@ -52,6 +59,8 @@ interface OnboardingDraft {
 
 const defaultDraft: OnboardingDraft = {
   email: '',
+  firstName: '',
+  lastName: '',
   displayName: '',
   dateOfBirth: '',
   trimester: 1,
@@ -72,6 +81,8 @@ const defaultDraft: OnboardingDraft = {
 interface OnboardingState {
   draft: OnboardingDraft;
   setEmail: (email: string) => void;
+  setFirstName: (firstName: string) => void;
+  setLastName: (lastName: string) => void;
   setDisplayName: (name: string) => void;
   setDateOfBirth: (dob: string) => void;
   setTrimester: (trimester: Trimester, week: number) => void;
@@ -84,6 +95,7 @@ interface OnboardingState {
   setRegionCuisine: (value: string) => void;
   addPrescription: (rx: Omit<Prescription, 'id'>) => void;
   removePrescription: (id: string) => void;
+  updatePrescription: (id: string, updates: Partial<Omit<Prescription, 'id'>>) => void;
   setPrescriptions: (rxs: Omit<Prescription, 'id'>[]) => void;
   confirmMedicationsNone: () => void;
   addMedicalCondition: (name: string, fromScan?: boolean) => void;
@@ -96,6 +108,7 @@ interface OnboardingState {
   confirmAllergiesNone: () => void;
   addLabResult: (lab: Omit<LabResult, 'id'>) => void;
   removeLabResult: (id: string) => void;
+  updateLabResult: (id: string, updates: Partial<Omit<LabResult, 'id'>>) => void;
   setLabResults: (labs: Omit<LabResult, 'id'>[]) => void;
   setDietaryRestrictions: (restrictions: string[]) => void;
   toggleRestriction: (restriction: string) => void;
@@ -103,6 +116,7 @@ interface OnboardingState {
   removeScannedImage: (uri: string) => void;
   applyMergedExtraction: (merged: MergedExtraction) => void;
   toProfileInput: () => BioDigitalTwinInput;
+  loadFromBioTwinProfile: (profile: BioDigitalTwin) => void;
   reset: () => void;
 }
 
@@ -119,12 +133,48 @@ function toConfirmableItems(names: string[], fromScan: boolean): ConfirmableItem
   }));
 }
 
+function serializeDraftForStorage(draft: OnboardingDraft): Omit<OnboardingDraft, 'scannedImages'> & { scannedImages: [] } {
+  return {
+    ...draft,
+    scannedImages: [],
+  };
+}
+
 export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   draft: defaultDraft,
 
   setEmail: (email) => set((s) => ({ draft: { ...s.draft, email } })),
 
-  setDisplayName: (displayName) => set((s) => ({ draft: { ...s.draft, displayName } })),
+  setFirstName: (firstName) =>
+    set((s) => ({
+      draft: {
+        ...s.draft,
+        firstName,
+        displayName: combineName(firstName, s.draft.lastName),
+      },
+    })),
+
+  setLastName: (lastName) =>
+    set((s) => ({
+      draft: {
+        ...s.draft,
+        lastName,
+        displayName: combineName(s.draft.firstName, lastName),
+      },
+    })),
+
+  setDisplayName: (displayName) =>
+    set((s) => {
+      const { firstName, lastName } = splitDisplayName(displayName);
+      return {
+        draft: {
+          ...s.draft,
+          firstName,
+          lastName,
+          displayName: combineName(firstName, lastName),
+        },
+      };
+    }),
 
   setDateOfBirth: (dateOfBirth) => set((s) => ({ draft: { ...s.draft, dateOfBirth } })),
 
@@ -156,6 +206,16 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   removePrescription: (id) =>
     set((s) => ({
       draft: { ...s.draft, prescriptions: s.draft.prescriptions.filter((p) => p.id !== id) },
+    })),
+
+  updatePrescription: (id, updates) =>
+    set((s) => ({
+      draft: {
+        ...s.draft,
+        prescriptions: s.draft.prescriptions.map((rx) =>
+          rx.id === id ? { ...rx, ...updates } : rx
+        ),
+      },
     })),
 
   setPrescriptions: (rxs) =>
@@ -259,6 +319,14 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
       draft: { ...s.draft, bloodWork: s.draft.bloodWork.filter((l) => l.id !== id) },
     })),
 
+  updateLabResult: (id, updates) =>
+    set((s) => ({
+      draft: {
+        ...s.draft,
+        bloodWork: s.draft.bloodWork.map((lab) => (lab.id === id ? { ...lab, ...updates } : lab)),
+      },
+    })),
+
   setLabResults: (labs) =>
     set((s) => ({
       draft: {
@@ -273,9 +341,14 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   toggleRestriction: (restriction) =>
     set((s) => {
       const current = s.draft.dietaryRestrictions;
-      const next = current.includes(restriction)
-        ? current.filter((r) => r !== restriction)
-        : [...current, restriction];
+      if (restriction === 'None') {
+        const next = current.includes('None') ? [] : ['None'];
+        return { draft: { ...s.draft, dietaryRestrictions: next } };
+      }
+      const withoutNone = current.filter((r) => r !== 'None');
+      const next = withoutNone.includes(restriction)
+        ? withoutNone.filter((r) => r !== restriction)
+        : [...withoutNone, restriction];
       return { draft: { ...s.draft, dietaryRestrictions: next } };
     }),
 
@@ -293,13 +366,32 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
     set((s) => {
       const draft = { ...s.draft, documentsScanned: true, extractionMeta: { ...s.draft.extractionMeta, ...fieldMeta } };
 
-      if (data.displayName?.trim()) draft.displayName = data.displayName.trim();
+      if (data.firstName?.trim()) draft.firstName = data.firstName.trim();
+      if (data.lastName?.trim()) draft.lastName = data.lastName.trim();
+      if (data.displayName?.trim()) {
+        const split = splitDisplayName(data.displayName);
+        if (!draft.firstName) draft.firstName = split.firstName;
+        if (!draft.lastName) draft.lastName = split.lastName;
+      }
+      draft.displayName = combineName(draft.firstName, draft.lastName);
       if (data.dateOfBirth?.trim()) draft.dateOfBirth = data.dateOfBirth.trim();
-      if (data.trimester) draft.trimester = data.trimester;
-      if (data.weekOfPregnancy) draft.weekOfPregnancy = data.weekOfPregnancy;
 
       if (data.dueDate?.trim()) draft.dueDate = data.dueDate.trim();
       if (data.lmp?.trim()) draft.lmp = data.lmp.trim();
+
+      if (data.trimester) draft.trimester = data.trimester;
+      if (data.weekOfPregnancy) draft.weekOfPregnancy = data.weekOfPregnancy;
+
+      if (!data.trimester || !data.weekOfPregnancy) {
+        const inferred = inferPregnancyTiming({ lmp: draft.lmp, dueDate: draft.dueDate });
+        if (inferred) {
+          if (!data.trimester) draft.trimester = inferred.trimester;
+          if (!data.weekOfPregnancy) draft.weekOfPregnancy = inferred.weekOfPregnancy;
+        } else if (data.weekOfPregnancy && !data.trimester) {
+          draft.trimester = trimesterFromWeek(data.weekOfPregnancy);
+        }
+      }
+
       if (data.weight?.trim()) draft.weight = data.weight.trim();
       if (data.height?.trim()) draft.height = data.height.trim();
       if (data.pregnancyType) draft.pregnancyType = data.pregnancyType;
@@ -341,6 +433,9 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
 
   toProfileInput: () => {
     const { draft } = get();
+    const displayName = combineName(draft.firstName, draft.lastName);
+    const storedDraft = serializeDraftForStorage(draft);
+
     return {
       trimester: draft.trimester,
       weekOfPregnancy: draft.weekOfPregnancy,
@@ -355,10 +450,61 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
         goodEnoughModeEnabled: false,
         partnerModeEnabled: false,
         onboardingComplete: true,
-        displayName: draft.displayName.trim() || undefined,
+        displayName: displayName || undefined,
+        firstName: draft.firstName.trim() || undefined,
+        lastName: draft.lastName.trim() || undefined,
         dateOfBirth: draft.dateOfBirth.trim() || undefined,
+        lmp: draft.lmp?.trim() || undefined,
+        weight: draft.weight?.trim() || undefined,
+        height: draft.height?.trim() || undefined,
+        pregnancyType: draft.pregnancyType,
+        activityLevel: draft.activityLevel,
+        regionCuisine: draft.regionCuisine?.trim() || undefined,
+        profileDraftJson: JSON.stringify(storedDraft),
       },
     };
+  },
+
+  loadFromBioTwinProfile: (profile) => {
+    let draft: OnboardingDraft = { ...defaultDraft };
+
+    if (profile.settings.profileDraftJson) {
+      try {
+        const parsed = JSON.parse(profile.settings.profileDraftJson) as Partial<OnboardingDraft>;
+        draft = { ...draft, ...parsed, scannedImages: [] };
+      } catch {
+        // ignore invalid stored draft
+      }
+    }
+
+    draft.trimester = profile.trimester;
+    draft.weekOfPregnancy = profile.weekOfPregnancy;
+    draft.dueDate = profile.dueDate;
+    draft.dietaryRestrictions = profile.dietaryRestrictions;
+    draft.prescriptions = profile.prescriptions;
+    draft.bloodWork = profile.bloodWork;
+
+    if (profile.settings.firstName) draft.firstName = profile.settings.firstName;
+    if (profile.settings.lastName) draft.lastName = profile.settings.lastName;
+    if (profile.settings.displayName) {
+      draft.displayName = profile.settings.displayName;
+      if (!draft.firstName || !draft.lastName) {
+        const split = splitDisplayName(profile.settings.displayName);
+        draft.firstName = draft.firstName || split.firstName;
+        draft.lastName = draft.lastName || split.lastName;
+      }
+    }
+    if (profile.settings.dateOfBirth) draft.dateOfBirth = profile.settings.dateOfBirth;
+    if (profile.settings.lmp) draft.lmp = profile.settings.lmp;
+    if (profile.settings.weight) draft.weight = profile.settings.weight;
+    if (profile.settings.height) draft.height = profile.settings.height;
+    if (profile.settings.pregnancyType) draft.pregnancyType = profile.settings.pregnancyType;
+    if (profile.settings.activityLevel) draft.activityLevel = profile.settings.activityLevel;
+    if (profile.settings.regionCuisine) draft.regionCuisine = profile.settings.regionCuisine;
+    draft.displayName = combineName(draft.firstName, draft.lastName) || draft.displayName;
+    draft.documentsScanned = true;
+
+    set({ draft });
   },
 
   reset: () => set({ draft: defaultDraft }),

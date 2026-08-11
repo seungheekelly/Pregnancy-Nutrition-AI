@@ -24,28 +24,39 @@ export function ConfirmableChipList({ items, onConfirm, onRemove, emptyHint }: C
   return (
     <View style={styles.wrap}>
       {items.map((item) => (
-        <Pressable
+        <View
           key={item.id}
-          onPress={() => {
-            if (!item.confirmed) onConfirm(item.id);
-          }}
-          onLongPress={() => onRemove(item.id)}
-          style={[styles.chip, item.confirmed ? styles.chipConfirmed : styles.chipPending]}
+          style={[styles.row, item.confirmed ? styles.rowConfirmed : styles.rowPending]}
         >
-          <ThemedText variant="bodySmall" style={item.confirmed ? styles.chipTextConfirmed : styles.chipTextPending}>
-            {item.confirmed ? '✓ ' : ''}
-            {item.name}
-          </ThemedText>
-          {!item.confirmed && item.fromScan ? (
-            <ThemedText variant="caption" style={styles.confirmHint}>
-              Tap to confirm
+          <Pressable
+            onPress={() => {
+              if (!item.confirmed) onConfirm(item.id);
+            }}
+            style={styles.content}
+          >
+            <ThemedText variant="bodySmall" style={item.confirmed ? styles.textConfirmed : styles.textPending}>
+              {item.confirmed ? '✓ ' : ''}
+              {item.name}
             </ThemedText>
-          ) : null}
-        </Pressable>
+            {!item.confirmed && item.fromScan ? (
+              <ThemedText variant="caption" style={styles.confirmHint}>
+                Tap to confirm
+              </ThemedText>
+            ) : null}
+          </Pressable>
+          <Pressable
+            onPress={() => onRemove(item.id)}
+            style={styles.removeAction}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${item.name}`}
+            hitSlop={8}
+          >
+            <ThemedText variant="caption" style={styles.removeIcon}>
+              ✕
+            </ThemedText>
+          </Pressable>
+        </View>
       ))}
-      <ThemedText variant="caption" muted>
-        Long-press to remove
-      </ThemedText>
     </View>
   );
 }
@@ -54,30 +65,45 @@ const styles = StyleSheet.create({
   wrap: {
     gap: spacing.sm,
   },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: radius.md,
     borderWidth: 1,
-  },
-  chipPending: {
-    borderColor: colors.border,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
+    paddingVertical: spacing.sm,
     backgroundColor: colors.surface,
+  },
+  rowPending: {
+    borderColor: colors.border,
     borderStyle: 'dashed',
   },
-  chipConfirmed: {
+  rowConfirmed: {
     borderColor: colors.accent,
     backgroundColor: colors.accentLight,
   },
-  chipTextPending: {
+  content: {
+    flex: 1,
+    gap: 2,
+  },
+  textPending: {
     color: colors.text,
   },
-  chipTextConfirmed: {
+  textConfirmed: {
     color: colors.accentDark,
     fontWeight: '500',
   },
   confirmHint: {
     color: colors.textLight,
-    marginTop: 2,
+  },
+  removeAction: {
+    padding: spacing.xs,
+  },
+  removeIcon: {
+    color: colors.textLight,
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: '600',
   },
 });

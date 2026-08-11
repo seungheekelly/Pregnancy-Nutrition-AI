@@ -24,11 +24,11 @@ export function ProgressHint({ message, actionLabel }: ProgressHintProps) {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.warmLight,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceBlush,
+    borderRadius: radius.lg,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderLight,
   },
   message: {
     color: colors.text,

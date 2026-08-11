@@ -9,8 +9,11 @@ import 'react-native-reanimated';
 
 import { useBioTwinStore } from '@/src/features/bio-twin/store';
 import { MobilePreviewFrame } from '@/src/components/layout/MobilePreviewFrame';
+import { StatusBarChrome } from '@/src/components/layout/StatusBarChrome';
 import { AppConvexProvider } from '@/src/components/providers/AppConvexProvider';
+import { palette } from '@/src/constants/design';
 import { getDatabase } from '@/src/lib/storage/database';
+import { stackScreenOptions } from '@/src/lib/navigation-options';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -51,7 +54,7 @@ export default function RootLayout() {
   if (!loaded) {
     return (
       <MobilePreviewFrame>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAF8F5' }} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.cream }} />
       </MobilePreviewFrame>
     );
   }
@@ -59,21 +62,25 @@ export default function RootLayout() {
   return (
     <AppConvexProvider>
       <MobilePreviewFrame>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FAF8F5' } }}>
+        <View style={{ flex: 1 }}>
+          <StatusBar style="dark" />
+          <StatusBarChrome />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.cream } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(onboarding)" options={{ contentStyle: { backgroundColor: 'transparent' } }} />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="grocery-list" options={{ headerShown: true, title: 'Grocery List' }} />
-        <Stack.Screen name="chart-translate" options={{ headerShown: true, title: 'Translate My Chart' }} />
-        <Stack.Screen name="partner-view" options={{ headerShown: true, title: 'Partner View' }} />
-        <Stack.Screen name="clinician-export" options={{ headerShown: true, title: 'Prep for Appointment' }} />
-        <Stack.Screen name="explain/[topic]" options={{ headerShown: true, title: 'Learn More' }} />
-        <Stack.Screen name="recipe/[id]" options={{ headerShown: true, title: 'Recipe' }} />
-        <Stack.Screen name="postpartum" options={{ headerShown: true, title: 'Postpartum' }} />
-        <Stack.Screen name="style-guide" options={{ headerShown: true, title: 'Style Guide', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="(tabs)" options={{ contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="settings" options={stackScreenOptions('Settings')} />
+        <Stack.Screen name="grocery-list" options={stackScreenOptions('Grocery List', 'Back')} />
+        <Stack.Screen name="chart-translate" options={stackScreenOptions('Translate My Chart', 'Back')} />
+        <Stack.Screen name="partner-view" options={stackScreenOptions('Partner View', 'Back')} />
+        <Stack.Screen name="clinician-export" options={stackScreenOptions('Prep for Appointment', 'Back')} />
+        <Stack.Screen name="explain/[topic]" options={stackScreenOptions('Learn More', 'Back')} />
+        <Stack.Screen name="recipe/[id]" options={stackScreenOptions('Recipe', 'Back')} />
+        <Stack.Screen name="postpartum" options={stackScreenOptions('Postpartum', 'Back')} />
+        <Stack.Screen name="hydration-guide" options={stackScreenOptions('Hydration Guide')} />
+        <Stack.Screen name="style-guide" options={stackScreenOptions('Style Guide')} />
         </Stack>
+        </View>
       </MobilePreviewFrame>
     </AppConvexProvider>
   );

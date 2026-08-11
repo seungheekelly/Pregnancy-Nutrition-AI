@@ -8,7 +8,8 @@ import { Button } from '@/src/components/ui/Button';
 import { RouteLink } from '@/src/components/ui/RouteLink';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, fonts, radius, spacing } from '@/src/constants/design';
+import { colors, fonts, layout, radius, spacing } from '@/src/constants/design';
+import { getScreenTopPadding } from '@/src/lib/layout-insets';
 
 const backgroundSource: ImageSourcePropType =
   Platform.OS === 'web' ? { uri: '/landing-background.jpg?v=4' } : landingBackground;
@@ -27,7 +28,10 @@ export default function WelcomeScreen() {
       <View
         style={[
           styles.content,
-          { paddingTop: insets.top + spacing.xl + spacing.lg + spacing.md, paddingBottom: insets.bottom + 35 },
+          {
+            paddingTop: getScreenTopPadding(insets.top) + spacing.xl + spacing.lg + spacing.md,
+            paddingBottom: insets.bottom + layout.bottomInsetExtra + 35,
+          },
         ]}
       >
         <View style={styles.textBlock}>

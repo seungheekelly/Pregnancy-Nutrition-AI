@@ -1,5 +1,7 @@
 import * as Notifications from 'expo-notifications';
 
+import { HYDRATION_SCHEDULE } from '@/src/features/hydration/schedule';
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -24,18 +26,17 @@ export async function scheduleHydrationReminders(enabled: boolean): Promise<void
   const granted = await requestNotificationPermissions();
   if (!granted) return;
 
-  const hours = [9, 12, 15, 18];
-  for (const hour of hours) {
+  for (const slot of HYDRATION_SCHEDULE) {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Gentle hydration reminder',
-        body: 'A few sips of water support your increased blood volume and amniotic fluid — no pressure, just a nudge.',
+        title: 'Hydration check-in',
+        body: slot.tip,
         sound: false,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour,
-        minute: 0,
+        hour: slot.hour,
+        minute: slot.minute,
       },
     });
   }

@@ -16,9 +16,9 @@ export default function Index() {
     async function check() {
       try {
         const complete = await isOnboardingComplete();
-        setOnboarded(complete || profile?.settings.onboardingComplete === true);
+        setOnboarded(complete || profile?.settings.onboardingComplete === true || Boolean(profile));
       } catch {
-        setOnboarded(profile?.settings.onboardingComplete === true);
+        setOnboarded(profile?.settings.onboardingComplete === true || Boolean(profile));
       } finally {
         setReady(true);
       }

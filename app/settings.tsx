@@ -10,12 +10,14 @@ import { Disclaimer } from '@/src/components/ui/Disclaimer';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, spacing } from '@/src/constants/design';
 import { useBioTwinStore } from '@/src/features/bio-twin/store';
+import { useOnboardingStore } from '@/src/features/onboarding/store';
 import { scheduleHydrationReminders } from '@/src/features/hydration/service';
 import { connectWearable } from '@/src/features/wearables/service';
 
 export default function SettingsScreen() {
   const profile = useBioTwinStore((s) => s.profile);
   const updateSettings = useBioTwinStore((s) => s.updateSettings);
+  const loadFromBioTwinProfile = useOnboardingStore((s) => s.loadFromBioTwinProfile);
 
   const [wearableStatus, setWearableStatus] = useState('Not connected');
 
@@ -35,7 +37,7 @@ export default function SettingsScreen() {
     if (value) {
       Alert.alert(
         'Hydration reminders on',
-        'Gentle reminders at 9am, 12pm, 3pm, and 6pm. ACOG recommends 2.3–3L fluid daily during pregnancy.'
+        'Gentle check-ins throughout the day — tap Yes when you have had something to drink. No tracking, no streaks.'
       );
     }
   };
@@ -54,10 +56,25 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen>
+    <Screen stackHeader tabBarInset={false}>
       <ThemedText variant="hero" style={styles.title}>
         Settings
       </ThemedText>
+
+      <Card style={styles.section}>
+        <ThemedText variant="body">Your profile</ThemedText>
+        <ThemedText variant="bodySmall" muted>
+          Update your name, health details, and preferences.
+        </ThemedText>
+        <Button
+          title="Edit profile"
+          variant="secondary"
+          onPress={() => {
+            loadFromBioTwinProfile(profile);
+            router.push('/(onboarding)/review-profile');
+          }}
+        />
+      </Card>
 
       <Card style={styles.section}>
         <ThemedText variant="body">Convex backend</ThemedText>
@@ -72,7 +89,7 @@ export default function SettingsScreen() {
           <View style={styles.rowText}>
             <ThemedText variant="body">Hydration reminders</ThemedText>
             <ThemedText variant="bodySmall" muted>
-              Gentle nudges — no streaks, no guilt
+              Gentle check-ins on your home screen — no measuring, no guilt
             </ThemedText>
           </View>
           <Switch
@@ -82,6 +99,7 @@ export default function SettingsScreen() {
             thumbColor={profile.settings.hydrationReminderEnabled ? colors.accent : colors.textLight}
           />
         </View>
+        <Button title="Hydration guide" variant="ghost" onPress={() => router.push('/hydration-guide')} />
       </Card>
 
       <Card style={styles.section}>
@@ -130,6 +148,7 @@ export default function SettingsScreen() {
       </Card>
 
       <View style={styles.links}>
+        <Button title="Style guide" variant="ghost" onPress={() => router.push('/style-guide')} />
         <Button title="Prep for appointment" variant="secondary" onPress={() => router.push('/clinician-export')} />
         <Button title="Translate my chart" variant="ghost" onPress={() => router.push('/chart-translate')} />
       </View>

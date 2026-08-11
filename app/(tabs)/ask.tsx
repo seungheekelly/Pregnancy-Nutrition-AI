@@ -7,7 +7,7 @@ import { Disclaimer } from '@/src/components/ui/Disclaimer';
 import { SoftAlert } from '@/src/components/ui/SoftAlert';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, radius, spacing } from '@/src/constants/design';
+import { colors, fonts, radius, spacing } from '@/src/constants/design';
 import { mockAIProvider } from '@/src/lib/ai/mock-provider';
 import type { ChatMessage } from '@/src/lib/ai/types';
 
@@ -159,6 +159,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.sm + 4,
     fontSize: 16,
+    fontFamily: fonts.body,
     color: colors.text,
     maxHeight: 100,
   },

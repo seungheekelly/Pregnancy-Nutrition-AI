@@ -6,7 +6,7 @@ import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, radius, spacing } from '@/src/constants/design';
+import { colors, fonts, radius, spacing } from '@/src/constants/design';
 import { useBioTwinStore } from '@/src/features/bio-twin/store';
 import { translateCraving } from '@/src/features/cravings/service';
 import { mockAIProvider } from '@/src/lib/ai/mock-provider';
@@ -184,6 +184,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     padding: spacing.sm + 4,
     fontSize: 16,
+    fontFamily: fonts.body,
     color: colors.text,
     backgroundColor: colors.background,
     minHeight: 80,

@@ -1,14 +1,16 @@
-export type MissingField = 'displayName' | 'dateOfBirth' | 'trimester';
+export type MissingField = 'firstName' | 'lastName' | 'dateOfBirth' | 'trimester';
 
 export interface OnboardingDraftSnapshot {
-  displayName: string;
+  firstName: string;
+  lastName: string;
   dateOfBirth: string;
   documentsScanned: boolean;
 }
 
 export function getMissingFields(draft: OnboardingDraftSnapshot): MissingField[] {
   const missing: MissingField[] = [];
-  if (!draft.displayName.trim()) missing.push('displayName');
+  if (!draft.firstName.trim()) missing.push('firstName');
+  if (!draft.lastName.trim()) missing.push('lastName');
   if (!draft.dateOfBirth.trim()) missing.push('dateOfBirth');
   if (!draft.documentsScanned) missing.push('trimester');
   return missing;

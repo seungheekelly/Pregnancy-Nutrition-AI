@@ -1,4 +1,9 @@
+import { combineName } from '@/src/features/onboarding/name-utils';
+
 export interface ScanReviewDraftSlice {
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
   dueDate?: string;
   lmp?: string;
   weight?: string;
@@ -15,6 +20,9 @@ export function buildScanReviewSummary(draft: ScanReviewDraftSlice): string[] {
   if (!draft.documentsScanned) return [];
 
   const lines: string[] = [];
+  const patientName =
+    combineName(draft.firstName ?? '', draft.lastName ?? '') || draft.displayName;
+  if (patientName) lines.push(`Name: ${patientName}`);
   if (draft.dueDate) lines.push(`Due date: ${draft.dueDate}`);
   if (draft.lmp) lines.push(`Last period: ${draft.lmp}`);
   if (draft.weight || draft.height) {

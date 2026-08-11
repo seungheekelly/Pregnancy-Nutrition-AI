@@ -1,3 +1,4 @@
+import { combineName } from '@/src/features/onboarding/name-utils';
 import type {
   ExtractedLabValue,
   ExtractedPrescription,
@@ -102,10 +103,16 @@ export function mergeExtractions(extractions: MedicalDocumentExtraction[]): Merg
 
   const weekOfPregnancy = firstScalar(extractions, (e) => e.weekOfPregnancy);
   const trimester = firstScalar(extractions, (e) => e.trimester);
-  const displayName = firstScalar(extractions, (e) => e.displayName);
+  const firstName = firstScalar(extractions, (e) => e.firstName);
+  const lastName = firstScalar(extractions, (e) => e.lastName);
+  const displayName =
+    firstScalar(extractions, (e) => e.displayName) ??
+    (firstName || lastName ? combineName(firstName ?? '', lastName ?? '') : undefined);
   const dateOfBirth = firstScalar(extractions, (e) => e.dateOfBirth);
 
   const data: MedicalDocumentExtraction = {
+    firstName,
+    lastName,
     displayName,
     dateOfBirth,
     trimester,
@@ -157,6 +164,15 @@ export function mergeExtractions(extractions: MedicalDocumentExtraction[]): Merg
   }
   if (trimester !== undefined) {
     fieldMeta.trimester = meta('high', true);
+  }
+  if (isPresent(firstName)) {
+    fieldMeta.firstName = meta(scalarConfidence(firstName), true);
+  }
+  if (isPresent(lastName)) {
+    fieldMeta.lastName = meta(scalarConfidence(lastName), true);
+  }
+  if (isPresent(displayName)) {
+    fieldMeta.displayName = meta(scalarConfidence(displayName), true);
   }
 
   return { data, fieldMeta };

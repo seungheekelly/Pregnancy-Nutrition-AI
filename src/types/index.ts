@@ -2,6 +2,25 @@ export type Trimester = 1 | 2 | 3;
 
 export type CapacityLevel = 'normal' | 'low' | 'nausea' | 'good-enough';
 
+/** Check-in capacity spectrum — drives Full vs Calm mode for the day. Latest tap wins. */
+export type DailyFeeling = 'good' | 'normal' | 'off' | 'rough';
+
+export type CheckInSymptomTag =
+  | 'nausea'
+  | 'dizzy'
+  | 'exhausted'
+  | 'no-sleep'
+  | 'headache'
+  | 'heartburn'
+  | 'cramping';
+
+export interface DailyCheckIn {
+  date: string;
+  feeling: DailyFeeling;
+  symptoms: CheckInSymptomTag[];
+  completedAt: string;
+}
+
 export type PregnancyPhase = 'pregnancy' | 'postpartum';
 
 export type LogSource = 'photo' | 'voice' | 'confirm' | 'manual';
@@ -79,7 +98,21 @@ export interface AppSettings {
   partnerModeEnabled: boolean;
   onboardingComplete: boolean;
   displayName?: string;
+  firstName?: string;
+  lastName?: string;
   dateOfBirth?: string;
+  lmp?: string;
+  weight?: string;
+  height?: string;
+  pregnancyType?: PregnancyType;
+  activityLevel?: ActivityLevel;
+  regionCuisine?: string;
+  /** Serialized onboarding draft for resume (excludes scanned image data). */
+  profileDraftJson?: string;
+  /** Date-keyed check-ins (YYYY-MM-DD). Latest tap for each day overwrites the previous one. */
+  dailyCheckIns?: Record<string, DailyCheckIn>;
+  /** Date-keyed dismissed hydration reminder slot ids (YYYY-MM-DD). */
+  hydrationDismissedSlots?: Record<string, string[]>;
 }
 
 export interface BioDigitalTwin {

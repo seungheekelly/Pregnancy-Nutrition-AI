@@ -1,8 +1,6 @@
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReactNode } from 'react';
 
-import { colors } from '@/src/constants/design';
-
 /** iPhone 15 logical size — web desktop preview only */
 const PHONE_WIDTH = 390;
 const PHONE_HEIGHT = 844;
@@ -40,7 +38,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     minHeight: '100vh' as unknown as number,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   desktop: {
     flex: 1,

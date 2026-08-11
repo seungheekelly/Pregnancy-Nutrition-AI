@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -22,12 +23,12 @@ import { SoftAlert } from '@/src/components/ui/SoftAlert';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
 import { colors, radius, spacing } from '@/src/constants/design';
+import { combineName } from '@/src/features/onboarding/name-utils';
 import {
   scanMedicalDocuments,
   type ScanProgress,
 } from '@/src/features/onboarding/document-scanner';
 import { prepareAssetForScan } from '@/src/features/onboarding/image-utils';
-import { getMissingFields } from '@/src/features/onboarding/missing-fields';
 import { useOnboardingStore } from '@/src/features/onboarding/store';
 import { isExtractionEmpty } from '@/src/lib/ai/parse-medical-schema';
 import { EMPTY_EXTRACTION } from '@/src/lib/ai/extraction-types';
@@ -40,15 +41,10 @@ const DOCUMENT_TYPES = [
   { icon: '💊', label: 'Prescriptions' },
   { icon: '🩸', label: 'Blood work' },
   { icon: '📋', label: 'Pregnancy chart' },
+  { icon: '🧪', label: 'Allergy test results' },
 ] as const;
 
 function goToNextStep() {
-  const { draft } = useOnboardingStore.getState();
-  const missing = getMissingFields(draft);
-  if (missing.length > 0) {
-    router.push('/(onboarding)/fill-missing');
-    return;
-  }
   router.push('/(onboarding)/review-profile');
 }
 
@@ -72,6 +68,31 @@ function showUserMessage(title: string, message: string) {
   Alert.alert(title, message);
 }
 
+function confirmRemovePhoto(onConfirm: () => void) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    if (window.confirm('Remove this photo? It will be taken out of your upload list.')) {
+      onConfirm();
+    }
+    return;
+  }
+  Alert.alert(
+    'Remove this photo?',
+    'This document will be removed from your upload list.',
+    [
+      { text: 'Keep photo', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: onConfirm },
+    ]
+  );
+}
+
+function showAddPhotoOptions(onCamera: () => void, onGallery: () => void) {
+  Alert.alert('Add photos', 'Choose how you would like to add your documents.', [
+    { text: 'Use camera', onPress: onCamera },
+    { text: 'Choose from gallery', onPress: onGallery },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+}
+
 function isPermissionGranted(result: ImagePicker.MediaLibraryPermissionResponse): boolean {
   return result.granted === true || result.status === 'granted';
 }
@@ -88,6 +109,9 @@ async function requestLibraryPermission(): Promise<boolean> {
 
 function summarizeExtraction(data: MedicalDocumentExtraction): string[] {
   const lines: string[] = [];
+  const patientName =
+    combineName(data.firstName ?? '', data.lastName ?? '') || data.displayName;
+  if (patientName) lines.push(`Name: ${patientName}`);
   if (data.dueDate) lines.push(`Due date: ${data.dueDate}`);
   if (data.lmp) lines.push(`Last period: ${data.lmp}`);
   if (data.weight || data.height) lines.push(`Size: ${[data.weight, data.height].filter(Boolean).join(', ')}`);
@@ -206,44 +230,6 @@ function FlowSteps({ activeStep }: { activeStep: 1 | 2 | 3 }) {
   );
 }
 
-interface CaptureOptionProps {
-  icon: string;
-  title: string;
-  hint: string;
-  primary?: boolean;
-  onPress: () => void;
-}
-
-function CaptureOption({ icon, title, hint, primary, onPress }: CaptureOptionProps) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.captureOption,
-        primary && styles.captureOptionPrimary,
-        pressed && styles.captureOptionPressed,
-      ]}
-    >
-      <View style={[styles.captureIconWrap, primary && styles.captureIconWrapPrimary]}>
-        <ThemedText variant="subtitle" style={styles.captureIcon}>
-          {icon}
-        </ThemedText>
-      </View>
-      <View style={styles.captureCopy}>
-        <ThemedText variant="subtitle" style={styles.captureTitle}>
-          {title}
-        </ThemedText>
-        <ThemedText variant="bodySmall" muted>
-          {hint}
-        </ThemedText>
-      </View>
-      <ThemedText variant="body" muted style={styles.captureChevron}>
-        ›
-      </ThemedText>
-    </Pressable>
-  );
-}
-
 export default function ScanDocumentsScreen() {
   const { draft, addScannedImage, removeScannedImage, applyMergedExtraction } = useOnboardingStore();
   const [scanning, setScanning] = useState(false);
@@ -253,6 +239,7 @@ export default function ScanDocumentsScreen() {
   const [scanSummary, setScanSummary] = useState<string[] | null>(null);
   const [preparingPhotos, setPreparingPhotos] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoSourceOpen, setPhotoSourceOpen] = useState(false);
 
   const flowStep = currentFlowStep(draft.scannedImages.length, draft.documentsScanned);
 
@@ -378,7 +365,7 @@ export default function ScanDocumentsScreen() {
 
   const handleScanDocuments = async () => {
     if (draft.scannedImages.length === 0) {
-      Alert.alert('Add a photo first', 'Take a photo or choose one from your gallery, then tap Scan documents.');
+      Alert.alert('Add a photo first', 'Take a photo or choose one from your gallery, then tap Scan files.');
       return;
     }
 
@@ -415,6 +402,8 @@ export default function ScanDocumentsScreen() {
       } else {
         setScanSummary(summary.length > 0 ? summary : [copy.onboarding.scanEmptyNotice]);
       }
+
+      goToNextStep();
     } catch (error) {
       if (generation !== scanGenerationRef.current) return;
       if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -430,19 +419,31 @@ export default function ScanDocumentsScreen() {
     }
   };
 
-  const handleContinue = () => {
-    if (draft.scannedImages.length > 0 && !draft.documentsScanned) {
-      Alert.alert(
-        'Scan your documents first',
-        'Tap "Scan documents" so we can fill in your info from the photos you added.',
-        [
-          { text: 'Scan now', onPress: () => void handleScanDocuments() },
-          { text: 'Continue manually', style: 'cancel', onPress: goToNextStep },
-        ]
-      );
+  const handleRemovePhoto = (uri: string) => {
+    confirmRemovePhoto(() => {
+      removeScannedImage(uri);
+      if (draft.scannedImages.length <= 1) setScanSummary(null);
+    });
+  };
+
+  const handleOpenAddPhotos = () => {
+    if (Platform.OS === 'web') {
+      setPhotoSourceOpen(true);
       return;
     }
-    goToNextStep();
+    showAddPhotoOptions(
+      () => void handleTakePhoto(),
+      () => void handlePickFromLibrary()
+    );
+  };
+
+  const handlePhotoSource = (source: 'camera' | 'gallery') => {
+    setPhotoSourceOpen(false);
+    if (source === 'camera') {
+      void handleTakePhoto();
+      return;
+    }
+    void handlePickFromLibrary();
   };
 
   return (
@@ -466,93 +467,115 @@ export default function ScanDocumentsScreen() {
             </View>
           </View>
 
-          <OnboardingHeader title={copy.onboarding.scanTitle} subtitle={copy.onboarding.scanSubtitle} />
+          <OnboardingHeader
+            title={copy.onboarding.scanTitle}
+            subtitle={copy.onboarding.scanSubtitle}
+            subtitleVariant="bodySmall"
+          />
 
           <FlowSteps activeStep={flowStep} />
 
           <View style={styles.section}>
-            <SectionLabel>What to scan</SectionLabel>
+            <SectionLabel>What you can scan</SectionLabel>
             <View style={styles.docTypes}>
               {DOCUMENT_TYPES.map((type) => (
                 <View key={type.label} style={styles.docTypeRow}>
-                  <ThemedText variant="bodySmall" style={styles.docTypeIcon}>
+                  <ThemedText variant="caption" style={styles.docTypeIcon}>
                     {type.icon}
                   </ThemedText>
-                  <ThemedText variant="body">{type.label}</ThemedText>
+                  <ThemedText variant="caption" style={styles.docTypeLabel}>
+                    {type.label}
+                  </ThemedText>
                 </View>
               ))}
             </View>
           </View>
 
           <View style={styles.section}>
-            <SectionLabel>Step 1 — Add photos</SectionLabel>
-            <Card style={styles.captureCard}>
-              <CaptureOption
-                icon="📷"
-                title="Take a photo"
-                hint={
-                  Platform.OS === 'web'
-                    ? 'Use your device camera'
-                    : 'Point at a document page'
-                }
-                primary
-                onPress={() => void handleTakePhoto()}
-              />
-              <View style={styles.captureDivider} />
-              <CaptureOption
-                icon="🖼️"
-                title="Choose from gallery"
-                hint={copy.onboarding.scanHint}
-                onPress={() => void handlePickFromLibrary()}
-              />
-            </Card>
+            <SectionLabel>add photos</SectionLabel>
+            <View
+              style={[
+                styles.addPhotosBox,
+                draft.scannedImages.length > 0 && styles.addPhotosBoxFilled,
+              ]}
+            >
+              {draft.scannedImages.length === 0 ? (
+                <Pressable
+                  onPress={handleOpenAddPhotos}
+                  disabled={preparingPhotos}
+                  style={({ pressed }) => [
+                    styles.addPhotosEmpty,
+                    pressed && styles.addPhotosBoxPressed,
+                    preparingPhotos && styles.addPhotosBoxDisabled,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tap to add photos"
+                >
+                  {preparingPhotos ? (
+                    <ActivityIndicator color={colors.accent} size="small" />
+                  ) : (
+                    <ThemedText variant="subtitle" style={styles.addPhotosText}>
+                      tap to add photos
+                    </ThemedText>
+                  )}
+                </Pressable>
+              ) : (
+                <>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.previewRow}
+                  >
+                    {draft.scannedImages.map((uri) => (
+                      <View key={uri} style={styles.previewWrap}>
+                        <Image source={{ uri }} style={styles.preview} />
+                        <Pressable
+                          onPress={() => handleRemovePhoto(uri)}
+                          style={styles.removeBadge}
+                          accessibilityRole="button"
+                          accessibilityLabel="Remove photo"
+                          hitSlop={8}
+                        >
+                          <ThemedText variant="caption" style={styles.removeBadgeText}>
+                            ✕
+                          </ThemedText>
+                        </Pressable>
+                      </View>
+                    ))}
+                  </ScrollView>
+                  <Pressable
+                    onPress={handleOpenAddPhotos}
+                    disabled={preparingPhotos}
+                    style={({ pressed }) => [
+                      styles.addMoreButton,
+                      pressed && styles.addMoreButtonPressed,
+                      preparingPhotos && styles.addPhotosBoxDisabled,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add more"
+                  >
+                    {preparingPhotos ? (
+                      <ActivityIndicator color={colors.accent} size="small" />
+                    ) : (
+                      <>
+                        <ThemedText variant="subtitle" style={styles.addMoreIcon}>
+                          +
+                        </ThemedText>
+                        <ThemedText variant="bodySmall" style={styles.addMoreText}>
+                          add more
+                        </ThemedText>
+                      </>
+                    )}
+                  </Pressable>
+                </>
+              )}
+            </View>
+            <ThemedText variant="bodySmall" muted style={styles.scanReminder}>
+              {copy.onboarding.scanCloudNotice}
+            </ThemedText>
           </View>
 
-          {preparingPhotos && (
-            <View style={styles.preparingRow}>
-              <ActivityIndicator color={colors.accent} size="small" />
-              <ThemedText variant="bodySmall" muted>
-                Preparing your photo…
-              </ThemedText>
-            </View>
-          )}
-
           <SoftAlert message={photoError ?? ''} visible={Boolean(photoError)} variant="urgent" />
-
-          {draft.scannedImages.length > 0 && (
-            <View style={styles.section}>
-              <SectionLabel>
-                {`Your photos (${draft.scannedImages.length})`}
-              </SectionLabel>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.previewRow}
-              >
-                {draft.scannedImages.map((uri) => (
-                  <Pressable
-                    key={uri}
-                    onPress={() => {
-                      removeScannedImage(uri);
-                      if (draft.scannedImages.length <= 1) setScanSummary(null);
-                    }}
-                    style={styles.previewWrap}
-                    accessibilityLabel="Remove photo"
-                  >
-                    <Image source={{ uri }} style={styles.preview} />
-                    <View style={styles.removeBadge}>
-                      <ThemedText variant="caption" style={styles.removeBadgeText}>
-                        ✕
-                      </ThemedText>
-                    </View>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <ThemedText variant="caption" muted style={styles.previewHint}>
-                Tap a photo to remove it
-              </ThemedText>
-            </View>
-          )}
 
           {scanSummary && (
             <View style={styles.section}>
@@ -572,11 +595,6 @@ export default function ScanDocumentsScreen() {
             </View>
           )}
 
-          {!draft.documentsScanned && draft.scannedImages.length > 0 && !scanning && (
-            <ThemedText variant="bodySmall" muted style={styles.scanReminder}>
-              {copy.onboarding.scanCloudNotice}
-            </ThemedText>
-          )}
         </View>
       </ScrollView>
 
@@ -600,46 +618,68 @@ export default function ScanDocumentsScreen() {
                 Cancel
               </ThemedText>
             </Pressable>
-            <Button
-              title="Continue without scanning"
-              variant="secondary"
-              size="lg"
-              style={onboardingFieldStyles.cta}
-              onPress={() => {
-                handleCancelScan();
-                goToNextStep();
-              }}
-            />
           </View>
         ) : (
-          <>
-            {draft.scannedImages.length > 0 && !draft.documentsScanned && (
-              <Button
-                title="Scan documents"
-                variant="cta"
-                size="lg"
-                style={onboardingFieldStyles.cta}
-                onPress={() => void handleScanDocuments()}
-                disabled={preparingPhotos}
-              />
-            )}
-            {draft.documentsScanned && draft.scannedImages.length > 0 && (
-              <Button
-                title="Scan again"
-                variant="secondary"
-                onPress={() => void handleScanDocuments()}
-              />
-            )}
+          <View style={styles.footerActions}>
             <Button
-              title={draft.documentsScanned ? 'Review your profile' : 'Continue without scanning'}
-              variant={draft.scannedImages.length > 0 && !draft.documentsScanned ? 'secondary' : 'cta'}
+              title="Scan files"
+              variant="cta"
               size="lg"
               style={onboardingFieldStyles.cta}
-              onPress={handleContinue}
+              onPress={() => void handleScanDocuments()}
+              disabled={preparingPhotos || draft.scannedImages.length === 0}
             />
-          </>
+            <Pressable
+              onPress={goToNextStep}
+              style={({ pressed }) => [styles.manualLink, pressed && styles.manualLinkPressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Fill out manually"
+            >
+              <ThemedText variant="bodySmall" style={styles.manualLinkText}>
+                Fill out manually
+              </ThemedText>
+            </Pressable>
+          </View>
         )}
       </View>
+
+      <Modal
+        visible={photoSourceOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPhotoSourceOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setPhotoSourceOpen(false)}>
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
+            <ThemedText variant="subtitle" style={styles.modalTitle}>
+              Add photos
+            </ThemedText>
+            <ThemedText variant="bodySmall" muted style={styles.modalSubtitle}>
+              Choose how you would like to add your documents.
+            </ThemedText>
+            <Pressable
+              onPress={() => handlePhotoSource('camera')}
+              style={({ pressed }) => [styles.modalOption, pressed && styles.modalOptionPressed]}
+            >
+              <ThemedText variant="body">Use camera</ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={() => handlePhotoSource('gallery')}
+              style={({ pressed }) => [styles.modalOption, pressed && styles.modalOptionPressed]}
+            >
+              <ThemedText variant="body">Choose from gallery</ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={() => setPhotoSourceOpen(false)}
+              style={({ pressed }) => [styles.modalCancel, pressed && styles.modalOptionPressed]}
+            >
+              <ThemedText variant="body" muted>
+                Cancel
+              </ThemedText>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -768,70 +808,111 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
     backgroundColor: colors.surface,
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.border,
   },
   docTypeIcon: {
-    fontSize: 15,
+    fontSize: 13,
+    lineHeight: 16,
   },
-  captureCard: {
-    padding: 0,
+  docTypeLabel: {
+    lineHeight: 16,
+  },
+  addPhotosBox: {
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    backgroundColor: colors.surfaceMuted,
     overflow: 'hidden',
   },
-  captureOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+  addPhotosBoxFilled: {
     padding: spacing.md,
-    backgroundColor: colors.surface,
+    gap: spacing.md,
   },
-  captureOptionPrimary: {
-    backgroundColor: colors.accentLight,
-  },
-  captureOptionPressed: {
-    opacity: 0.85,
-  },
-  captureIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceMuted,
+  addPhotosEmpty: {
+    flex: 1,
+    minHeight: 112,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: spacing.lg,
   },
-  captureIconWrapPrimary: {
-    backgroundColor: colors.surface,
+  addPhotosBoxPressed: {
+    opacity: 0.85,
+    backgroundColor: colors.accentLight,
   },
-  captureIcon: {
-    fontSize: 22,
-    lineHeight: 28,
+  addPhotosBoxDisabled: {
+    opacity: 0.5,
   },
-  captureCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  captureTitle: {
+  addPhotosText: {
+    color: colors.accentDark,
     fontWeight: '600',
   },
-  captureChevron: {
-    fontSize: 22,
-    color: colors.textLight,
-    lineHeight: 24,
-  },
-  captureDivider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.md,
-  },
-  preparingRow: {
+  addMoreButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    backgroundColor: colors.surface,
+  },
+  addMoreButtonPressed: {
+    opacity: 0.85,
+    backgroundColor: colors.accentLight,
+    borderColor: colors.accent,
+  },
+  addMoreIcon: {
+    color: colors.accentDark,
+    fontSize: 22,
+    lineHeight: 24,
+    fontWeight: '600',
+  },
+  addMoreText: {
+    color: colors.accentDark,
+    fontWeight: '600',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(61, 56, 50, 0.4)',
+    justifyContent: 'flex-end',
+    padding: spacing.md,
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalTitle: {
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  modalSubtitle: {
+    textAlign: 'center',
+    marginBottom: spacing.xs,
+  },
+  modalOption: {
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  modalOptionPressed: {
+    opacity: 0.85,
+  },
+  modalCancel: {
+    paddingVertical: spacing.md,
+    alignItems: 'center',
   },
   previewRow: {
     gap: spacing.sm,
@@ -849,23 +930,25 @@ const styles = StyleSheet.create({
   },
   removeBadge: {
     position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 22,
-    height: 22,
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
     borderRadius: radius.full,
     backgroundColor: colors.text,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: colors.shadow,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 1,
+    shadowRadius: 3,
+    elevation: 2,
   },
   removeBadgeText: {
     color: '#FFFFFF',
     fontSize: 11,
     lineHeight: 14,
     fontWeight: '700',
-  },
-  previewHint: {
-    marginTop: spacing.xs,
   },
   summaryCard: {
     gap: spacing.sm,
@@ -885,8 +968,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   scanReminder: {
-    textAlign: 'center',
-    paddingHorizontal: spacing.sm,
+    marginTop: spacing.sm,
+    lineHeight: 20,
   },
   footer: {
     gap: spacing.sm,
@@ -896,6 +979,21 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.background,
+  },
+  footerActions: {
+    gap: spacing.sm,
+    alignItems: 'stretch',
+  },
+  manualLink: {
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+  },
+  manualLinkPressed: {
+    opacity: 0.75,
+  },
+  manualLinkText: {
+    color: colors.accent,
+    fontWeight: '600',
   },
   footerLoadingCol: {
     gap: spacing.sm,

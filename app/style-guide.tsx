@@ -4,8 +4,9 @@ import { Screen } from '@/src/components/layout/Screen';
 import { AppLogo } from '@/src/components/ui/AppLogo';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
+import { GradientBackground } from '@/src/components/ui/GradientBackground';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, fonts, radius, spacing, typography } from '@/src/constants/design';
+import { colors, fonts, gradients, palette, radius, spacing, typography } from '@/src/constants/design';
 
 type SwatchSpec = {
   name: string;
@@ -15,9 +16,11 @@ type SwatchSpec = {
 };
 
 const BRAND_SWATCHES: SwatchSpec[] = [
-  { name: 'Background', hex: colors.background, usage: 'Page canvas, welcome fallback', large: true },
-  { name: 'Logo & text', hex: colors.text, usage: 'Wordmark, headings, body copy', large: true },
-  { name: 'CTA button', hex: colors.cta, usage: 'Primary welcome action', large: true },
+  { name: 'Cream', hex: palette.cream, usage: 'Page background — light beige near white', large: true },
+  { name: 'Blush', hex: palette.blush, usage: 'Soft highlights, hero gradients', large: true },
+  { name: 'Sand', hex: palette.sand, usage: 'Warm secondary surfaces', large: true },
+  { name: 'Taupe', hex: palette.taupe, usage: 'Primary accent & interactive states', large: true },
+  { name: 'Espresso', hex: palette.espresso, usage: 'Headlines, CTAs, active nav pill', large: true },
 ];
 
 const SUPPORT_SWATCHES: SwatchSpec[] = [
@@ -40,7 +43,14 @@ function SectionLabel({ children }: { children: string }) {
 }
 
 function ColorSwatch({ name, hex, usage, large }: SwatchSpec) {
-  const isLight = hex === colors.background || hex === colors.surface || hex === colors.surfaceMuted || hex === colors.accentLight || hex === colors.warmLight;
+  const isLight =
+    hex === palette.cream ||
+    hex === palette.creamWarm ||
+    hex === palette.blush ||
+    hex === colors.surface ||
+    hex === colors.surfaceMuted ||
+    hex === colors.accentLight ||
+    hex === colors.warmLight;
   const labelColor = isLight ? colors.text : colors.ctaText;
 
   return (
@@ -114,14 +124,36 @@ export default function StyleGuideScreen() {
           Style guide
         </ThemedText>
         <ThemedText variant="body" muted style={styles.heroSubtitle}>
-          Calm neutrals with warm sand accents — grounded, soft, and never clinical.
+          Earthy warmth with soft blush gradients — calm, nurturing, and modern.
         </ThemedText>
+      </View>
+
+      <View style={styles.section}>
+        <SectionLabel>GRADIENTS</SectionLabel>
+        <Card style={styles.gradientCard}>
+          <View style={styles.gradientSampleWrap}>
+            <View style={styles.gradientSampleClip}>
+              <GradientBackground variant="screen" style={styles.gradientSample} />
+            </View>
+            <ThemedText variant="caption" style={styles.gradientLabel}>
+              Screen · {gradients.screen.join(' → ')}
+            </ThemedText>
+          </View>
+          <View style={styles.gradientSampleWrap}>
+            <View style={styles.gradientSampleClip}>
+              <GradientBackground variant="hero" style={styles.gradientSample} />
+            </View>
+            <ThemedText variant="caption" style={styles.gradientLabel}>
+              Hero card · {gradients.hero.join(' → ')}
+            </ThemedText>
+          </View>
+        </Card>
       </View>
 
       <View style={styles.section}>
         <SectionLabel>BRAND COLORS</SectionLabel>
         <ThemedText variant="subtitle" style={styles.sectionTitle}>
-          Welcome screen palette
+          Core palette
         </ThemedText>
         <View style={styles.brandSwatches}>
           {BRAND_SWATCHES.map((swatch) => (
@@ -374,6 +406,28 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     marginBottom: spacing.xs,
+  },
+  gradientCard: {
+    gap: spacing.md,
+  },
+  gradientSampleWrap: {
+    gap: spacing.xs,
+    alignItems: 'center',
+  },
+  gradientSampleClip: {
+    width: '100%',
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  gradientSample: {
+    height: 72,
+    borderRadius: radius.lg,
+    position: 'relative',
+  },
+  gradientLabel: {
+    color: colors.textMuted,
+    textAlign: 'center',
+    width: '100%',
   },
   brandSwatches: {
     gap: spacing.md,

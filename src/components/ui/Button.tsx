@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, Text, TextStyle, ViewStyle, type PressableProps } from 'react-native';
+
 import { colors, fonts, radius, spacing, typography } from '@/src/constants/design';
 
 interface ButtonProps extends Omit<PressableProps, 'style'> {
   title: string;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'cta';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'cta' | 'soft';
   size?: 'md' | 'lg';
   style?: ViewStyle;
   titleStyle?: TextStyle;
@@ -19,6 +20,7 @@ export function Button({ title, variant = 'primary', size = 'md', style, titleSt
         variant === 'secondary' && styles.secondary,
         variant === 'ghost' && styles.ghost,
         variant === 'cta' && styles.cta,
+        variant === 'soft' && styles.soft,
         pressed && styles.pressed,
         disabled && styles.disabled,
         style,
@@ -33,6 +35,7 @@ export function Button({ title, variant = 'primary', size = 'md', style, titleSt
           variant === 'secondary' && styles.textSecondary,
           variant === 'ghost' && styles.textGhost,
           variant === 'cta' && styles.textCta,
+          variant === 'soft' && styles.textSoft,
           titleStyle,
         ]}
       >
@@ -46,7 +49,7 @@ const styles = StyleSheet.create({
   base: {
     paddingVertical: spacing.sm + 4,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -55,26 +58,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
   },
   primary: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.cta,
   },
   secondary: {
-    backgroundColor: colors.accentLight,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  soft: {
+    backgroundColor: colors.accentLight,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
   ghost: {
     backgroundColor: 'transparent',
   },
   cta: {
     backgroundColor: colors.cta,
-    borderRadius: radius.full,
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.sm + 4,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.88,
   },
   disabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   text: {
     ...typography.body,
@@ -82,9 +89,12 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   textPrimary: {
-    color: '#FFFFFF',
+    color: colors.ctaText,
   },
   textSecondary: {
+    color: colors.text,
+  },
+  textSoft: {
     color: colors.accentDark,
   },
   textGhost: {
@@ -92,7 +102,7 @@ const styles = StyleSheet.create({
   },
   textCta: {
     color: colors.ctaText,
-    fontWeight: '400',
+    fontWeight: '500',
     fontSize: 15,
   },
 });

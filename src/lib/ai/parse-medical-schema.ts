@@ -1,5 +1,6 @@
 import type { MedicalDocumentExtraction } from '@/src/lib/ai/extraction-types';
 import { EMPTY_EXTRACTION } from '@/src/lib/ai/extraction-types';
+import { resolvePatientNames } from '@/src/features/onboarding/name-utils';
 import type { Trimester } from '@/src/types';
 
 export const MEDICAL_PARSE_SYSTEM_PROMPT = `You extract structured health information from photos of medical documents (prescriptions, lab results, pregnancy charts, intake forms).
@@ -12,8 +13,12 @@ Rules:
 - weekOfPregnancy must be a plausible pregnancy week (1–42) if readable.
 - pregnancyType must be "singleton" or "multiples" if stated.
 - labValues / bloodWork: extract any lab test name and value you can read, with unit and reference range when visible.
+- Patient name: look for labels like "Patient Name", "Name", or the name at the top of intake forms and lab reports.
+- firstName and lastName: split the patient's name when both parts are clearly readable. If only a full name is visible, use displayName instead.
 - Return JSON matching this shape exactly:
 {
+  "firstName": string | omitted,
+  "lastName": string | omitted,
   "displayName": string | omitted,
   "dateOfBirth": string | omitted,
   "trimester": 1 | 2 | 3 | omitted,
@@ -61,9 +66,12 @@ export function normalizeMedicalExtraction(raw: unknown): MedicalDocumentExtract
   const pregnancyType = data.pregnancyType;
 
   const labValues = normalizeLabArray(data.labValues ?? data.bloodWork);
+  const names = resolvePatientNames(data);
 
   return {
-    displayName: typeof data.displayName === 'string' ? data.displayName.trim() : undefined,
+    firstName: names.firstName,
+    lastName: names.lastName,
+    displayName: names.displayName,
     dateOfBirth: typeof data.dateOfBirth === 'string' ? data.dateOfBirth.trim() : undefined,
     trimester: trimester === 1 || trimester === 2 || trimester === 3 ? (trimester as Trimester) : undefined,
     weekOfPregnancy: typeof week === 'number' && week >= 1 && week <= 42 ? Math.round(week) : undefined,
@@ -91,6 +99,8 @@ export function normalizeMedicalExtraction(raw: unknown): MedicalDocumentExtract
 
 export function isExtractionEmpty(data: MedicalDocumentExtraction): boolean {
   return (
+    !data.firstName &&
+    !data.lastName &&
     !data.displayName &&
     !data.dateOfBirth &&
     !data.trimester &&
