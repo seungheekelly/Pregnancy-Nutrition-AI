@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { SymptomIcon } from '@/src/components/home/SymptomIcon';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, radius, spacing } from '@/src/constants/design';
 import { SYMPTOM_TAG_OPTIONS } from '@/src/features/home/check-in-constants';
@@ -17,7 +18,7 @@ export function SymptomTagPicker({ selected, onToggle, onSkip, onDone, submittin
   return (
     <View style={styles.wrap}>
       <ThemedText variant="bodySmall" muted>
-        Anything else going on? Tap all that apply — or skip.
+        Anything else going on? Tap all that apply, or skip.
       </ThemedText>
       <View style={styles.tags}>
         {SYMPTOM_TAG_OPTIONS.map((option) => {
@@ -31,7 +32,12 @@ export function SymptomTagPicker({ selected, onToggle, onSkip, onDone, submittin
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
             >
-              <ThemedText variant="bodySmall" style={[styles.tagLabel, active && styles.tagLabelActive]}>
+              <SymptomIcon
+                icon={option.icon}
+                size={14}
+                color={active ? colors.accentDark : colors.textMuted}
+              />
+              <ThemedText variant="labelMd" style={[styles.tagLabel, active && styles.tagLabelActive]}>
                 {option.label}
               </ThemedText>
             </Pressable>
@@ -69,6 +75,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.full,
@@ -85,7 +94,6 @@ const styles = StyleSheet.create({
   },
   tagLabelActive: {
     color: colors.accentDark,
-    fontWeight: '600',
   },
   actions: {
     flexDirection: 'row',

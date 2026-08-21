@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   text: {
     ...typography.body,
     fontFamily: fonts.body,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   textPrimary: {
     color: colors.ctaText,

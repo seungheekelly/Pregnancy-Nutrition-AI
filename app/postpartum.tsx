@@ -12,7 +12,7 @@ export default function PostpartumScreen() {
         Postpartum continuity
       </ThemedText>
       <ThemedText variant="body" muted style={styles.body}>
-        Most pregnancy apps stop at birth. Nourish will continue adaptive nutrition into recovery and lactation — an underserved, high-trust extension.
+        Most pregnancy apps stop at birth. Nourish will continue adaptive nutrition into recovery and lactation, an underserved, high-trust extension.
       </ThemedText>
 
       <Card variant="accent" style={styles.card}>

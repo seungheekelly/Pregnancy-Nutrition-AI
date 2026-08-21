@@ -63,6 +63,34 @@ export function trimesterFromWeek(week: number): Trimester {
   return 3;
 }
 
+export function resolveCurrentPregnancyTiming(
+  input: {
+    lmp?: string;
+    dueDate?: string;
+    weekOfPregnancy: number;
+    trimester: Trimester;
+  },
+  referenceDate = new Date()
+): { weekOfPregnancy: number; trimester: Trimester } {
+  const inferred = inferPregnancyTiming({
+    lmp: input.lmp,
+    dueDate: input.dueDate,
+    referenceDate,
+  });
+
+  if (inferred) {
+    return {
+      weekOfPregnancy: inferred.weekOfPregnancy,
+      trimester: inferred.trimester,
+    };
+  }
+
+  return {
+    weekOfPregnancy: input.weekOfPregnancy,
+    trimester: input.trimester,
+  };
+}
+
 export interface InferredPregnancyTiming {
   weekOfPregnancy: number;
   trimester: Trimester;
@@ -97,9 +125,9 @@ export function inferPregnancyTiming(input: {
 }
 
 export const TRIMESTER_OPTIONS: { value: Trimester; label: string; weeks: string }[] = [
-  { value: 1, label: 'First trimester', weeks: 'Weeks 1–13' },
-  { value: 2, label: 'Second trimester', weeks: 'Weeks 14–27' },
-  { value: 3, label: 'Third trimester', weeks: 'Weeks 28–40' },
+  { value: 1, label: 'First trimester', weeks: 'Weeks 1 to 13' },
+  { value: 2, label: 'Second trimester', weeks: 'Weeks 14 to 27' },
+  { value: 3, label: 'Third trimester', weeks: 'Weeks 28 to 40' },
 ];
 
 export function trimesterLabel(trimester: Trimester): string {

@@ -147,7 +147,7 @@ export function SectionLabel({ title, tier }: SectionLabelProps) {
           {title}
         </ThemedText>
         <View style={[styles.tierBadge, config.badgeStyle]}>
-          <ThemedText variant="caption" style={config.textStyle}>
+          <ThemedText variant="label" style={config.textStyle}>
             {config.label}
           </ThemedText>
           <Pressable

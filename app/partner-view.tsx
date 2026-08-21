@@ -26,7 +26,7 @@ export default function PartnerViewScreen() {
   return (
     <Screen>
       <ThemedText variant="body" muted style={styles.intro}>
-        A simplified read-only view — how to support her nutritionally today.
+        A simplified read-only view. How to support her nutritionally today.
       </ThemedText>
 
       <Card variant="accent" style={styles.headline}>
@@ -48,7 +48,7 @@ export default function PartnerViewScreen() {
         <ThemedText variant="bodySmall">{summary.moodNote}</ThemedText>
       </Card>
 
-      <Disclaimer text="This view is for support only — not medical monitoring. Encourage her to follow her provider's guidance." />
+      <Disclaimer text="This view is for support only, not medical monitoring. Encourage her to follow her provider's guidance." />
     </Screen>
   );
 }

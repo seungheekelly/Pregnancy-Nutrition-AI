@@ -15,6 +15,7 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   isRedFlag?: boolean;
+  imageUri?: string;
 }
 
 export interface AIService {

@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GradientBackground } from '@/src/components/ui/GradientBackground';
@@ -14,7 +14,13 @@ interface ScreenProps extends ViewProps {
   tabBarInset?: boolean;
   /** Use when a native stack header is shown above this screen */
   stackHeader?: boolean;
+  /** Let content extend under the status bar (content handles top inset) */
+  edgeToEdgeTop?: boolean;
   gradientVariant?: GradientVariant;
+  /** Solid background color — skips gradient when set */
+  backgroundColor?: string;
+  /** Show the vertical scroll indicator (hidden by default) */
+  showScrollIndicator?: boolean;
 }
 
 export function Screen({
@@ -23,27 +29,49 @@ export function Screen({
   padded = true,
   tabBarInset = true,
   stackHeader = false,
+  edgeToEdgeTop = false,
   gradientVariant = 'screen',
+  backgroundColor,
+  showScrollIndicator = false,
   style,
   ...props
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
-  const topPad = stackHeader ? spacing.sm : getScreenTopPadding(insets.top);
+  const topPad = edgeToEdgeTop
+    ? 0
+    : stackHeader
+      ? spacing.sm
+      : getScreenTopPadding(insets.top);
   const scrollBottomPad = tabBarInset
     ? getTabBarScrollPadding(insets.bottom)
     : insets.bottom + layout.bottomInsetExtra + spacing.md;
 
+  const background = backgroundColor ? (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
+  ) : (
+    <GradientBackground variant={gradientVariant} />
+  );
+
   if (scroll) {
     return (
       <View style={styles.container}>
-        <GradientBackground variant={gradientVariant} />
+        {background}
         <ScrollView
-          style={styles.scroll}
+          style={[
+            styles.scroll,
+            showScrollIndicator && Platform.OS === 'web'
+              ? ({ scrollbarWidth: 'thin' } as object)
+              : null,
+          ]}
           contentContainerStyle={[
             padded && styles.padded,
             { paddingTop: topPad, paddingBottom: scrollBottomPad },
           ]}
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator={showScrollIndicator}
+          persistentScrollbar={showScrollIndicator}
+          {...(Platform.OS === 'web' && showScrollIndicator
+            ? { className: 'thin-scrollbar' }
+            : {})}
         >
           <View style={[styles.content, style]} {...props}>
             {children}
@@ -55,7 +83,7 @@ export function Screen({
 
   return (
     <View style={styles.container}>
-      <GradientBackground variant={gradientVariant} />
+      {background}
       <View
         style={[styles.fill, padded && styles.padded, { paddingTop: topPad }, style]}
         {...props}

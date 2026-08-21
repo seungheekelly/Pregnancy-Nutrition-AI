@@ -10,6 +10,7 @@ import { spacing, colors } from '@/src/constants/design';
 import { scheduleHydrationReminders } from '@/src/features/hydration/service';
 import { getProfileFirstName } from '@/src/features/home/greeting';
 import { useBioTwinStore } from '@/src/features/bio-twin/store';
+import { withCurrentPregnancyTiming } from '@/src/features/bio-twin/pregnancy-timing';
 import { getHomeState } from '@/src/lib/phase-engine';
 
 export default function ProfileTabScreen() {
@@ -26,8 +27,9 @@ export default function ProfileTabScreen() {
     );
   }
 
-  const homeState = getHomeState(profile);
-  const firstName = getProfileFirstName(profile);
+  const effectiveProfile = withCurrentPregnancyTiming(profile);
+  const homeState = getHomeState(effectiveProfile);
+  const firstName = getProfileFirstName(effectiveProfile);
 
   return (
     <Screen>
@@ -35,7 +37,7 @@ export default function ProfileTabScreen() {
         {firstName}
       </ThemedText>
       <ThemedText variant="bodySmall" muted>
-        Week {profile.weekOfPregnancy} · Trimester {profile.trimester}
+        Week {effectiveProfile.weekOfPregnancy} · Trimester {effectiveProfile.trimester}
       </ThemedText>
 
       <Card style={styles.card}>
@@ -43,8 +45,8 @@ export default function ProfileTabScreen() {
         <StateBadge label={homeState.stateLabel} variant={homeState.isGoodEnoughMode ? 'gentle' : 'default'} />
         <ThemedText variant="bodySmall" muted>
           {homeState.isGoodEnoughMode
-            ? 'Calm mode — gentle suggestions only, no pressure.'
-            : 'Full mode — personalized meal ideas and tips.'}
+            ? 'Calm mode. Gentle suggestions only, no pressure.'
+            : 'Full mode. Personalized meal ideas and tips.'}
         </ThemedText>
       </Card>
 
@@ -53,7 +55,7 @@ export default function ProfileTabScreen() {
           <View style={styles.rowText}>
             <ThemedText variant="subtitle">Hydration reminders</ThemedText>
             <ThemedText variant="bodySmall" muted>
-              Home-screen check-ins — turn back on anytime
+              Timed nudges throughout the day. Your home water log stays visible either way.
             </ThemedText>
           </View>
           <Switch

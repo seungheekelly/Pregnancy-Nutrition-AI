@@ -43,7 +43,7 @@ export default function CompleteScreen() {
         <Card variant="accent" style={styles.card}>
           <ThemedText variant="subtitle">{copy.appName} is ready</ThemedText>
           <ThemedText variant="bodySmall">
-            No counting, no streaks, no guilt — just gentle guidance when you need it.
+            No counting, no streaks, no guilt. Just gentle guidance when you need it.
           </ThemedText>
         </Card>
 

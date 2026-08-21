@@ -1,6 +1,8 @@
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReactNode } from 'react';
 
+import { APP_MODAL_HOST_ID } from '@/src/components/layout/modal-host';
+
 /** iPhone 15 logical size — web desktop preview only */
 const PHONE_WIDTH = 390;
 const PHONE_HEIGHT = 844;
@@ -20,16 +22,42 @@ export function MobilePreviewFrame({ children }: MobilePreviewFrameProps) {
   const isDesktopPreview = width >= DESKTOP_PREVIEW_MIN_WIDTH;
 
   if (!isDesktopPreview) {
-    return <View style={styles.mobileWeb}>{children}</View>;
+    return (
+      <View style={styles.mobileWeb}>
+        {children}
+        <ModalHostLayer />
+      </View>
+    );
   }
 
   return (
     <View style={styles.desktop}>
       <View style={styles.phone}>
         <View style={styles.notch} />
-        <View style={styles.screen}>{children}</View>
+        <View style={styles.screen}>
+          {children}
+          <ModalHostLayer />
+        </View>
       </View>
     </View>
+  );
+}
+
+function ModalHostLayer() {
+  return (
+    <div
+      id={APP_MODAL_HOST_ID}
+      style={{
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        zIndex: 200,
+        overflow: 'hidden',
+        pointerEvents: 'none',
+      }}
+    />
   );
 }
 

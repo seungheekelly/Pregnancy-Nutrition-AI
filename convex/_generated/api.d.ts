@@ -9,8 +9,13 @@
  */
 
 import type * as documentScan from "../documentScan.js";
+import type * as foodData from "../foodData.js";
+import type * as foodImageGen from "../foodImageGen.js";
+import type * as foodImages from "../foodImages.js";
 import type * as health from "../health.js";
+import type * as lib_fdc from "../lib/fdc.js";
 import type * as lib_gemini from "../lib/gemini.js";
+import type * as mealScan from "../mealScan.js";
 import type * as scanning from "../scanning.js";
 
 import type {
@@ -21,8 +26,13 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   documentScan: typeof documentScan;
+  foodData: typeof foodData;
+  foodImageGen: typeof foodImageGen;
+  foodImages: typeof foodImages;
   health: typeof health;
+  "lib/fdc": typeof lib_fdc;
   "lib/gemini": typeof lib_gemini;
+  mealScan: typeof mealScan;
   scanning: typeof scanning;
 }>;
 

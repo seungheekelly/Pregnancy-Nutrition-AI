@@ -1,14 +1,14 @@
 const CRAVING_MAP: Record<string, { nutrient: string; alternatives: string[] }> = {
   salty: {
-    nutrient: 'Sodium / minerals — sometimes tied to electrolyte balance',
+    nutrient: 'Sodium / minerals, sometimes tied to electrolyte balance',
     alternatives: ['Lightly salted edamame', 'Hummus with whole grain crackers', 'Roasted chickpeas'],
   },
   crunchy: {
-    nutrient: 'Texture comfort — often not a specific nutrient',
+    nutrient: 'Texture comfort, often not a specific nutrient',
     alternatives: ['Apple slices with almond butter', 'Carrot sticks with guacamole', 'Whole grain toast'],
   },
   sweet: {
-    nutrient: 'Quick energy — blood sugar may be dipping',
+    nutrient: 'Quick energy, blood sugar may be dipping',
     alternatives: ['Berries with Greek yogurt', 'Banana with peanut butter', 'Dark chocolate (small portion) with nuts'],
   },
   chocolate: {
@@ -16,7 +16,7 @@ const CRAVING_MAP: Record<string, { nutrient: string; alternatives: string[] }> 
     alternatives: ['Dark chocolate covered almonds', 'Cocoa smoothie with banana', 'Trail mix with dark chocolate chips'],
   },
   carbs: {
-    nutrient: 'Energy — common in first trimester nausea',
+    nutrient: 'Energy, common in first trimester nausea',
     alternatives: ['Whole grain toast', 'Sweet potato', 'Oatmeal with fruit'],
   },
 };

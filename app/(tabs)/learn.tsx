@@ -15,7 +15,7 @@ export default function LearnScreen() {
         Understand the why
       </ThemedText>
       <ThemedText variant="body" muted style={styles.subtitle}>
-        Every recommendation comes with plain-language explanations grounded in medical guidance.
+        Every recommendation comes with plain-language explanations grounded in NHS, ACOG, FDA, CDC, and PMC guidance.
       </ThemedText>
 
       <Disclaimer compact />
@@ -34,14 +34,14 @@ export default function LearnScreen() {
       <Card onPress={() => router.push('/chart-translate')} style={styles.chartCard}>
         <ThemedText variant="subtitle">Translate my chart</ThemedText>
         <ThemedText variant="bodySmall" muted>
-          Photograph lab results and get plain-language explanations — not a diagnosis.
+          Photograph lab results and get plain-language explanations, not a diagnosis.
         </ThemedText>
       </Card>
 
       <Card onPress={() => router.push('/postpartum')} style={styles.chartCard}>
         <ThemedText variant="subtitle">Postpartum & breastfeeding</ThemedText>
         <ThemedText variant="bodySmall" muted>
-          Nutrition continuity beyond birth — coming soon.
+          Nutrition continuity beyond birth. Coming soon.
         </ThemedText>
       </Card>
     </Screen>

@@ -23,7 +23,7 @@ export function Card({ children, onPress, variant = 'default', style, ...props }
           variant === 'glass' && styles.glass,
           style,
         ]}
-        {...props}
+        {...(onPress ? undefined : props)}
       >
         {children}
       </View>
@@ -31,7 +31,12 @@ export function Card({ children, onPress, variant = 'default', style, ...props }
 
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => pressed && styles.pressed}
+        accessibilityRole="button"
+        {...props}
+      >
         {inner}
       </Pressable>
     );

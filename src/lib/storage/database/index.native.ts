@@ -58,6 +58,10 @@ async function runMigrations(db: SQLite.SQLiteDatabase): Promise<void> {
       symptom_notes TEXT,
       emotional_tone TEXT,
       logged_at TEXT NOT NULL,
+      meal_slot TEXT,
+      image_uri TEXT,
+      macros_json TEXT,
+      title TEXT,
       FOREIGN KEY (profile_id) REFERENCES profiles(id)
     );
 
@@ -70,6 +74,25 @@ async function runMigrations(db: SQLite.SQLiteDatabase): Promise<void> {
       FOREIGN KEY (profile_id) REFERENCES profiles(id)
     );
   `);
+
+  await ensureMealLogColumns(db);
+}
+
+async function ensureMealLogColumns(db: SQLite.SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(meal_logs)');
+  const names = new Set(columns.map((column) => column.name));
+  if (!names.has('meal_slot')) {
+    await db.execAsync('ALTER TABLE meal_logs ADD COLUMN meal_slot TEXT');
+  }
+  if (!names.has('image_uri')) {
+    await db.execAsync('ALTER TABLE meal_logs ADD COLUMN image_uri TEXT');
+  }
+  if (!names.has('macros_json')) {
+    await db.execAsync('ALTER TABLE meal_logs ADD COLUMN macros_json TEXT');
+  }
+  if (!names.has('title')) {
+    await db.execAsync('ALTER TABLE meal_logs ADD COLUMN title TEXT');
+  }
 }
 
 export async function resetDatabase(): Promise<void> {

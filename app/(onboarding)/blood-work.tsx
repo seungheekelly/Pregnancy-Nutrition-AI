@@ -29,7 +29,7 @@ export default function BloodWorkScreen() {
         </ThemedText>
         <ThemedText variant="hero">Blood work</ThemedText>
         <ThemedText variant="body" muted>
-          Add recent lab values if you have them — or skip and add later via Translate My Chart.
+          Add recent lab values if you have them, or skip and add later via Translate My Chart.
         </ThemedText>
 
         <Card style={styles.form}>

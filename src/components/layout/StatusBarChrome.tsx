@@ -16,7 +16,7 @@ function formatStatusTime(date: Date): string {
 function CellularBars() {
   const heights = [4, 6, 8, 10];
   return (
-    <View style={styles.cellular} accessibilityElementsHidden importantForAccessibility="no">
+    <View style={styles.cellular} aria-hidden>
       {heights.map((height) => (
         <View key={height} style={[styles.cellularBar, { height }]} />
       ))}
@@ -26,7 +26,7 @@ function CellularBars() {
 
 function BatteryIcon() {
   return (
-    <View style={styles.battery} accessibilityElementsHidden importantForAccessibility="no">
+    <View style={styles.battery} aria-hidden>
       <View style={styles.batteryBody}>
         <View style={styles.batteryFill} />
       </View>
@@ -62,7 +62,7 @@ export function StatusBarChrome() {
   if (Platform.OS !== 'web') return null;
 
   return (
-    <View style={styles.bar} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no">
+    <View style={styles.bar} pointerEvents="none" aria-hidden>
       <Text style={styles.time}>{timeLabel}</Text>
       <View style={styles.trailing}>
         <CellularBars />
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: layout.statusBarHeight,
-    zIndex: 100,
+    zIndex: 300,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

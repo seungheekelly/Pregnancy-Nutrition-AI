@@ -446,7 +446,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
       dietaryRestrictions: draft.dietaryRestrictions,
       capacityLevel: 'normal' as const,
       settings: {
-        hydrationReminderEnabled: false,
+        hydrationReminderEnabled: true,
         goodEnoughModeEnabled: false,
         partnerModeEnabled: false,
         onboardingComplete: true,

@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'flex-end',
-    alignItems: 'center',
+    alignItems: 'stretch',
     backgroundColor: 'transparent',
     zIndex: 10,
   },

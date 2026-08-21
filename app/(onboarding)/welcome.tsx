@@ -29,16 +29,13 @@ export default function WelcomeScreen() {
         style={[
           styles.content,
           {
-            paddingTop: getScreenTopPadding(insets.top) + spacing.xl + spacing.lg + spacing.md,
+            paddingTop: getScreenTopPadding(insets.top) + spacing.sm,
             paddingBottom: insets.bottom + layout.bottomInsetExtra + 35,
           },
         ]}
       >
         <View style={styles.textBlock}>
-          <ThemedText variant="hero" style={styles.welcomeLabel}>
-            Welcome to
-          </ThemedText>
-          <AppLogo size={68} numberOfLines={1} style={styles.logo} />
+          <AppLogo size={75} numberOfLines={1} style={styles.logo} />
           <ThemedText variant="body" style={styles.subtitle}>
             {copy.onboarding.welcomeSubtitle}
           </ThemedText>
@@ -83,27 +80,17 @@ const styles = StyleSheet.create({
     gap: 0,
     alignSelf: 'flex-start',
   },
-  welcomeLabel: {
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontWeight: '400',
-    letterSpacing: -0.5,
-    fontSize: 24,
-    lineHeight: 30,
-    marginBottom: 0,
-  },
   logo: {
-    marginTop: -4,
     marginBottom: -2,
     flexShrink: 0,
   },
   subtitle: {
     fontFamily: fonts.body,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 24,
     fontWeight: '400',
     color: colors.text,
-    maxWidth: 205,
+    maxWidth: 300,
   },
   actions: {
     gap: spacing.xs,

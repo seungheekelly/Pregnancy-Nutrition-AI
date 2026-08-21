@@ -1,8 +1,10 @@
 import type { BioDigitalTwin, BioDigitalTwinInput } from '@/src/features/bio-twin/types';
-import type { AppSettings, CheckInSymptomTag, DailyFeeling, LabResult, MealLog, Prescription, SymptomLog } from '@/src/types';
+import { withCurrentPregnancyTiming } from '@/src/features/bio-twin/pregnancy-timing';
+import type { AppSettings, CheckInSymptomEntry, DailyFeeling, HydrationLogSource, LabResult, MealLog, MealSlot, Prescription, SymptomLog, SymptomLogDraft } from '@/src/types';
 import { resolveCapacityFromCheckIn } from '@/src/features/home/daily-banner';
-import { getLocalDateKey } from '@/src/features/home/check-in-constants';
-import { HYDRATION_SCHEDULE } from '@/src/features/hydration/schedule';
+import { feelingFromSymptoms, formatSymptomLabel, getLocalDateKey, normalizeCheckInSymptoms } from '@/src/features/home/check-in-constants';
+import { getActiveHydrationReminder, mergeDismissedHydrationSlots } from '@/src/features/hydration/reminder-logic';
+import { addCustomItemToMealPlans, addItemToMealPlans, addSavedMeal, removeItemFromMealPlans, removeSavedMeal, updateMealPlanItemSlot } from '@/src/features/meals/recipe-catalog';
 import { getDatabase } from '@/src/lib/storage/database';
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -16,7 +18,8 @@ function generateId(): string {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function parseJson<T>(value: string, fallback: T): T {
+function parseJson<T>(value: string | null | undefined, fallback: T): T {
+  if (value == null || value === '') return fallback;
   try {
     return JSON.parse(value) as T;
   } catch {
@@ -68,8 +71,12 @@ export async function getProfile(): Promise<BioDigitalTwin | null> {
     symptom_notes: string | null;
     emotional_tone: string | null;
     logged_at: string;
+    meal_slot: string | null;
+    image_uri: string | null;
+    macros_json: string | null;
+    title: string | null;
   }>(
-    'SELECT id, source, inferred_items, symptom_notes, emotional_tone, logged_at FROM meal_logs WHERE profile_id = ? ORDER BY logged_at DESC',
+    'SELECT id, source, inferred_items, symptom_notes, emotional_tone, logged_at, meal_slot, image_uri, macros_json, title FROM meal_logs WHERE profile_id = ? ORDER BY logged_at DESC',
     [row.id]
   );
 
@@ -82,7 +89,7 @@ export async function getProfile(): Promise<BioDigitalTwin | null> {
     row.id,
   ]);
 
-  return {
+  return withCurrentPregnancyTiming({
     id: row.id,
     trimester: row.trimester as 1 | 2 | 3,
     dueDate: row.due_date ?? undefined,
@@ -110,9 +117,13 @@ export async function getProfile(): Promise<BioDigitalTwin | null> {
       id: m.id,
       source: m.source as MealLog['source'],
       inferredItems: parseJson<string[]>(m.inferred_items, []),
+      title: m.title?.trim() ? m.title.trim() : undefined,
       symptomNotes: m.symptom_notes ?? undefined,
       emotionalTone: m.emotional_tone ?? undefined,
       loggedAt: m.logged_at,
+      mealSlot: (m.meal_slot as MealLog['mealSlot']) ?? undefined,
+      imageUri: m.image_uri ?? undefined,
+      macros: parseJson<MealLog['macros'] | null>(m.macros_json, null) ?? undefined,
     })),
     symptoms: symptoms.map((s) => ({
       id: s.id,
@@ -122,7 +133,7 @@ export async function getProfile(): Promise<BioDigitalTwin | null> {
     })),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-  };
+  });
 }
 
 export async function saveProfile(input: BioDigitalTwinInput): Promise<BioDigitalTwin> {
@@ -208,21 +219,109 @@ export async function updateProfileSettings(settings: Partial<AppSettings>): Pro
   });
 }
 
+export async function addMealPlanItem(
+  recipeId: string,
+  slot: MealSlot,
+  date = new Date()
+): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      mealPlans: addItemToMealPlans(profile.settings.mealPlans, recipeId, slot, date),
+    },
+  });
+}
+
+export async function addCustomMealPlanItem(
+  title: string,
+  slot: MealSlot,
+  date = new Date()
+): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      mealPlans: addCustomItemToMealPlans(profile.settings.mealPlans, title, slot, date),
+    },
+  });
+}
+
+export async function removeMealPlanItem(itemId: string): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      mealPlans: removeItemFromMealPlans(profile.settings.mealPlans, itemId),
+    },
+  });
+}
+
+export async function updateMealPlanItemSlotForProfile(
+  itemId: string,
+  slot: MealSlot
+): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      mealPlans: updateMealPlanItemSlot(profile.settings.mealPlans, itemId, slot),
+    },
+  });
+}
+
+export async function saveMeal(
+  recipeId: string,
+  defaultSlot: MealSlot
+): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      savedMeals: addSavedMeal(profile.settings.savedMeals, recipeId, defaultSlot),
+    },
+  });
+}
+
+export async function unsaveMeal(recipeId: string): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      savedMeals: removeSavedMeal(profile.settings.savedMeals, recipeId),
+    },
+  });
+}
+
 export async function updateCapacityLevel(level: BioDigitalTwin['capacityLevel']): Promise<BioDigitalTwin | null> {
   const profile = await getProfile();
   if (!profile) return null;
   return saveProfile({ ...profile, capacityLevel: level });
 }
 
-export async function addMealLog(log: Omit<MealLog, 'id'>): Promise<BioDigitalTwin | null> {
+export async function addMealLog(
+  log: Omit<MealLog, 'id'>
+): Promise<{ profile: BioDigitalTwin; id: string } | null> {
   const profile = await getProfile();
   if (!profile) return null;
 
   const db = await getDatabase();
   const id = generateId();
   await db.runAsync(
-    `INSERT INTO meal_logs (id, profile_id, source, inferred_items, symptom_notes, emotional_tone, logged_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO meal_logs (id, profile_id, source, inferred_items, symptom_notes, emotional_tone, logged_at, meal_slot, image_uri, macros_json, title)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       profile.id,
@@ -231,8 +330,71 @@ export async function addMealLog(log: Omit<MealLog, 'id'>): Promise<BioDigitalTw
       log.symptomNotes ?? null,
       log.emotionalTone ?? null,
       log.loggedAt,
+      log.mealSlot ?? null,
+      log.imageUri ?? null,
+      log.macros ? JSON.stringify(log.macros) : null,
+      log.title?.trim() ? log.title.trim() : null,
     ]
   );
+  const updated = await getProfile();
+  if (!updated) return null;
+  return { profile: updated, id };
+}
+
+export async function updateMealLogSlot(
+  mealId: string,
+  mealSlot: NonNullable<MealLog['mealSlot']>
+): Promise<BioDigitalTwin | null> {
+  return updateMealLog(mealId, { mealSlot });
+}
+
+export async function updateMealLog(
+  mealId: string,
+  patch: Partial<Pick<MealLog, 'mealSlot' | 'loggedAt' | 'inferredItems' | 'imageUri' | 'macros' | 'title'>>
+): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const existing = profile.mealLogs.find((meal) => meal.id === mealId);
+  if (!existing) return null;
+
+  const db = await getDatabase();
+  const next = {
+    mealSlot: patch.mealSlot ?? existing.mealSlot ?? null,
+    loggedAt: patch.loggedAt ?? existing.loggedAt,
+    inferredItems: patch.inferredItems ?? existing.inferredItems,
+    imageUri: patch.imageUri !== undefined ? patch.imageUri : existing.imageUri,
+    macros: patch.macros !== undefined ? patch.macros : existing.macros,
+    title:
+      patch.title !== undefined
+        ? patch.title
+        : patch.inferredItems
+          ? null
+          : existing.title,
+  };
+
+  await db.runAsync(
+    `UPDATE meal_logs SET meal_slot = ?, logged_at = ?, inferred_items = ?, image_uri = ?, macros_json = ?, title = ?
+     WHERE id = ?`,
+    [
+      next.mealSlot,
+      next.loggedAt,
+      JSON.stringify(next.inferredItems),
+      next.imageUri ?? null,
+      next.macros ? JSON.stringify(next.macros) : null,
+      next.title?.trim() ? next.title.trim() : null,
+      mealId,
+    ]
+  );
+  return getProfile();
+}
+
+export async function deleteMealLog(mealId: string): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const db = await getDatabase();
+  await db.runAsync('DELETE FROM meal_logs WHERE id = ?', [mealId]);
   return getProfile();
 }
 
@@ -260,7 +422,7 @@ export async function addSymptomLog(log: Omit<SymptomLog, 'id'>): Promise<BioDig
 
 export async function submitDailyCheckIn(
   feeling: DailyFeeling,
-  symptoms: CheckInSymptomTag[] = []
+  symptoms: CheckInSymptomEntry[] = []
 ): Promise<BioDigitalTwin | null> {
   const profile = await getProfile();
   if (!profile) return null;
@@ -291,11 +453,85 @@ export async function submitDailyCheckIn(
   for (const symptom of symptoms) {
     await db.runAsync(
       'INSERT INTO symptom_logs (id, profile_id, symptom, severity, logged_at) VALUES (?, ?, ?, ?, ?)',
-      [generateId(), profile.id, symptom, null, now]
+      [symptom.id || generateId(), profile.id, formatSymptomLabel(symptom), symptom.severity, symptom.loggedAt || now]
     );
   }
 
   return getProfile();
+}
+
+async function persistDailySymptoms(
+  profile: BioDigitalTwin,
+  symptoms: CheckInSymptomEntry[]
+): Promise<BioDigitalTwin> {
+  const dateKey = getLocalDateKey();
+  const now = new Date().toISOString();
+  const feeling = feelingFromSymptoms(symptoms);
+  const { capacityLevel, goodEnoughModeEnabled } = resolveCapacityFromCheckIn(feeling, symptoms);
+  const existing = profile.settings.dailyCheckIns?.[dateKey];
+
+  return saveProfile({
+    ...profile,
+    capacityLevel,
+    settings: {
+      ...profile.settings,
+      goodEnoughModeEnabled,
+      dailyCheckIns: {
+        ...(profile.settings.dailyCheckIns ?? {}),
+        [dateKey]: {
+          date: dateKey,
+          feeling,
+          symptoms,
+          completedAt: existing?.completedAt ?? now,
+        },
+      },
+    },
+  });
+}
+
+export async function logDailySymptom(draft: SymptomLogDraft): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const now = new Date().toISOString();
+  const id = generateId();
+  const note = draft.note?.trim();
+  const customLabel = draft.customLabel?.trim();
+  const entry: CheckInSymptomEntry = {
+    id,
+    tag: draft.tag,
+    severity: draft.severity,
+    note: note || undefined,
+    customLabel: customLabel || undefined,
+    loggedAt: now,
+  };
+
+  const dateKey = getLocalDateKey();
+  const current = normalizeCheckInSymptoms(profile.settings.dailyCheckIns?.[dateKey]?.symptoms);
+
+  const db = await getDatabase();
+  await db.runAsync(
+    'INSERT INTO symptom_logs (id, profile_id, symptom, severity, logged_at) VALUES (?, ?, ?, ?, ?)',
+    [id, profile.id, formatSymptomLabel(entry), entry.severity, now]
+  );
+
+  return persistDailySymptoms(profile, [...current, entry]);
+}
+
+export async function deleteDailySymptom(entryId: string): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const dateKey = getLocalDateKey();
+  const current = normalizeCheckInSymptoms(profile.settings.dailyCheckIns?.[dateKey]?.symptoms);
+
+  const db = await getDatabase();
+  await db.runAsync('DELETE FROM symptom_logs WHERE id = ?', [entryId]);
+
+  return persistDailySymptoms(
+    profile,
+    current.filter((entry) => entry.id !== entryId)
+  );
 }
 
 export async function dismissHydrationReminder(slotId: string): Promise<BioDigitalTwin | null> {
@@ -304,24 +540,87 @@ export async function dismissHydrationReminder(slotId: string): Promise<BioDigit
 
   const dateKey = getLocalDateKey();
   const dismissedToday = profile.settings.hydrationDismissedSlots?.[dateKey] ?? [];
-  const acknowledgedSlot = HYDRATION_SCHEDULE.find((slot) => slot.id === slotId);
-  if (!acknowledgedSlot) return profile;
-
-  const acknowledgedMinutes = acknowledgedSlot.hour * 60 + acknowledgedSlot.minute;
-  const slotsToDismiss = HYDRATION_SCHEDULE.filter(
-    (slot) => slot.hour * 60 + slot.minute <= acknowledgedMinutes
-  ).map((slot) => slot.id);
-
-  const hydrationDismissedSlots = {
-    ...(profile.settings.hydrationDismissedSlots ?? {}),
-    [dateKey]: [...new Set([...dismissedToday, ...slotsToDismiss])],
-  };
 
   return saveProfile({
     ...profile,
     settings: {
       ...profile.settings,
-      hydrationDismissedSlots,
+      hydrationDismissedSlots: {
+        ...(profile.settings.hydrationDismissedSlots ?? {}),
+        [dateKey]: mergeDismissedHydrationSlots(dismissedToday, slotId),
+      },
+    },
+  });
+}
+
+export async function logHydrationIntake(
+  amountMl: number,
+  source: HydrationLogSource = 'custom'
+): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const rounded = Math.round(amountMl);
+  if (!Number.isFinite(rounded) || rounded <= 0) return profile;
+
+  const dateKey = getLocalDateKey();
+  const todayLogs = profile.settings.hydrationLogs?.[dateKey] ?? [];
+  const nextLogs = [
+    ...todayLogs,
+    {
+      id: generateId(),
+      ml: rounded,
+      loggedAt: new Date().toISOString(),
+      source,
+    },
+  ];
+  const reminder = getActiveHydrationReminder(profile);
+  const dismissedToday = profile.settings.hydrationDismissedSlots?.[dateKey] ?? [];
+
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      hydrationLogs: {
+        ...(profile.settings.hydrationLogs ?? {}),
+        [dateKey]: nextLogs,
+      },
+      hydrationIntakeMl: {
+        ...(profile.settings.hydrationIntakeMl ?? {}),
+        [dateKey]: nextLogs.reduce((sum, entry) => sum + entry.ml, 0),
+      },
+      ...(reminder
+        ? {
+            hydrationDismissedSlots: {
+              ...(profile.settings.hydrationDismissedSlots ?? {}),
+              [dateKey]: mergeDismissedHydrationSlots(dismissedToday, reminder.slot.id),
+            },
+          }
+        : {}),
+    },
+  });
+}
+
+export async function deleteHydrationIntake(entryId: string): Promise<BioDigitalTwin | null> {
+  const profile = await getProfile();
+  if (!profile) return null;
+
+  const dateKey = getLocalDateKey();
+  const todayLogs = profile.settings.hydrationLogs?.[dateKey] ?? [];
+  const nextLogs = todayLogs.filter((entry) => entry.id !== entryId);
+
+  return saveProfile({
+    ...profile,
+    settings: {
+      ...profile.settings,
+      hydrationLogs: {
+        ...(profile.settings.hydrationLogs ?? {}),
+        [dateKey]: nextLogs,
+      },
+      hydrationIntakeMl: {
+        ...(profile.settings.hydrationIntakeMl ?? {}),
+        [dateKey]: nextLogs.reduce((sum, entry) => sum + entry.ml, 0),
+      },
     },
   });
 }

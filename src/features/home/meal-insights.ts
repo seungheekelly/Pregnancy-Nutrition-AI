@@ -21,19 +21,22 @@ interface FoodProfile {
 /** Stub food knowledge — swap for guideline dataset / vision model output later. */
 const FOOD_PROFILES: FoodProfile[] = [
   {
-    keywords: ['egg', 'scrambled'],
+    keywords: ['egg', 'scrambled', 'omelette', 'omelet'],
     nutrients: [
       { label: 'Protein', amount: '~12 g' },
+      { label: 'Fat', amount: '~10 g' },
       { label: 'Iron', amount: '~1.5 mg' },
       { label: 'Choline', amount: '~150 mg' },
+      { label: 'Vitamin B12', amount: '~0.6 mcg' },
     ],
     tags: ['protein boost', 'gentle on the stomach'],
   },
   {
-    keywords: ['toast', 'bread', 'cracker', 'whole grain'],
+    keywords: ['toast', 'sourdough', 'bread', 'cracker', 'whole grain'],
     nutrients: [
       { label: 'Carbs', amount: '~30 g' },
       { label: 'Fiber', amount: '~4 g' },
+      { label: 'Fat', amount: '~2 g' },
     ],
     tags: ['gentle on the stomach', 'steady energy'],
   },
@@ -41,9 +44,10 @@ const FOOD_PROFILES: FoodProfile[] = [
     keywords: ['orange', 'citrus'],
     nutrients: [
       { label: 'Vitamin C', amount: '~70 mg' },
+      { label: 'Carbs', amount: '~15 g' },
       { label: 'Folate', amount: '~40 mcg' },
     ],
-    tags: ['good folate source', 'helps iron absorption'],
+    tags: ['folate-rich', 'helps iron absorption'],
   },
   {
     keywords: ['ginger', 'tea'],
@@ -56,7 +60,7 @@ const FOOD_PROFILES: FoodProfile[] = [
       { label: 'Iron', amount: '~3 mg' },
       { label: 'Folate', amount: '~130 mcg' },
     ],
-    tags: ['iron-rich', 'good folate source'],
+    tags: ['iron-rich', 'folate-rich'],
   },
   {
     keywords: ['bean', 'lentil', 'chickpea', 'hummus'],
@@ -64,6 +68,7 @@ const FOOD_PROFILES: FoodProfile[] = [
       { label: 'Iron', amount: '~3.5 mg' },
       { label: 'Protein', amount: '~15 g' },
       { label: 'Fiber', amount: '~8 g' },
+      { label: 'Fat', amount: '~2 g' },
     ],
     tags: ['iron-rich', 'protein boost', 'gentle on the stomach'],
   },
@@ -71,7 +76,9 @@ const FOOD_PROFILES: FoodProfile[] = [
     keywords: ['yogurt', 'greek'],
     nutrients: [
       { label: 'Protein', amount: '~15 g' },
+      { label: 'Fat', amount: '~4 g' },
       { label: 'Calcium', amount: '~300 mg' },
+      { label: 'Iodine', amount: '~75 mcg' },
     ],
     tags: ['protein boost', 'calcium support', 'gentle on the stomach'],
   },
@@ -79,7 +86,9 @@ const FOOD_PROFILES: FoodProfile[] = [
     keywords: ['salmon', 'fish'],
     nutrients: [
       { label: 'Protein', amount: '~22 g' },
+      { label: 'Fat', amount: '~12 g' },
       { label: 'DHA', amount: '~500 mg' },
+      { label: 'Iodine', amount: '~35 mcg' },
     ],
     tags: ['omega-3 support', 'protein boost'],
   },
@@ -87,7 +96,7 @@ const FOOD_PROFILES: FoodProfile[] = [
     keywords: ['avocado'],
     nutrients: [
       { label: 'Folate', amount: '~80 mcg' },
-      { label: 'Healthy fats', amount: '~15 g' },
+      { label: 'Fat', amount: '~15 g' },
     ],
     tags: ['good folate source', 'satisfying fats'],
   },
@@ -103,6 +112,7 @@ const FOOD_PROFILES: FoodProfile[] = [
     keywords: ['chicken', 'turkey', 'lean meat'],
     nutrients: [
       { label: 'Protein', amount: '~25 g' },
+      { label: 'Fat', amount: '~5 g' },
       { label: 'Iron', amount: '~1.5 mg' },
     ],
     tags: ['protein boost', 'iron-rich'],
@@ -120,6 +130,52 @@ const SOURCE_LABELS: Record<LogSource, string> = {
   confirm: 'Confirmed',
   manual: 'Manual',
 };
+
+const GARNISH_PATTERN = /^(cilantro|chives?|mint(?:\s+leaves?)?|parsley|basil|salt|pepper|garnish|herb)/i;
+const TOAST_PATTERN = /toast|sourdough|bread|bagel|english muffin/i;
+const AVOCADO_PATTERN = /avocado/i;
+const EGG_PATTERN = /egg/i;
+const FRUIT_PATTERN = /orange|berr|banana|apple|fruit|grapefruit|mango|melon|kiwi|peach|grape/i;
+
+function lowerFirst(value: string): string {
+  if (!value) return value;
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+function pickHeroIngredients(items: string[]): string[] {
+  const avocado = items.find((item) => AVOCADO_PATTERN.test(item));
+  const toast = items.find((item) => TOAST_PATTERN.test(item));
+  const eggs = items.find((item) => EGG_PATTERN.test(item));
+  const fruit = items.find((item) => FRUIT_PATTERN.test(item));
+
+  if (avocado && toast) {
+    const extras = [eggs, fruit].filter((item): item is string => Boolean(item));
+    return ['Avocado toast', ...extras].slice(0, 3);
+  }
+
+  const mains = items.filter((item) => !GARNISH_PATTERN.test(item));
+  const pool = mains.length > 0 ? mains : items;
+  if (pool.length <= 3) return pool;
+  return [pool[0], pool[1], pool[pool.length - 1]];
+}
+
+/** Short menu-style dish name from ingredient list (for cards; details stay in expand). */
+export function formatMealMenuName(items: string[]): string {
+  const cleaned = items.map((item) => item.trim()).filter(Boolean);
+  if (cleaned.length === 0) return 'Meal logged';
+  if (cleaned.length === 1) return cleaned[0];
+
+  const heroes = pickHeroIngredients(cleaned);
+  if (heroes.length === 1) return heroes[0];
+  if (heroes.length === 2) return `${heroes[0]} with ${lowerFirst(heroes[1])}`;
+  return `${heroes[0]} with ${lowerFirst(heroes[1])} and ${heroes[2]}`;
+}
+
+export function resolveMealTitle(log: Pick<MealLog, 'title' | 'inferredItems'>): string {
+  const stored = log.title?.trim();
+  if (stored) return stored;
+  return formatMealMenuName(log.inferredItems);
+}
 
 function matchesFood(item: string, keywords: string[]): boolean {
   const lower = item.toLowerCase();
@@ -156,24 +212,41 @@ function deriveFromItems(items: string[]): Pick<MealInsight, 'nutrients' | 'tags
   }
 
   return {
-    nutrients: nutrients.slice(0, 4),
-    tags: [...tagSet].slice(0, 4),
+    nutrients,
+    tags: [...tagSet],
   };
 }
 
 export function buildMealInsight(log: MealLog): MealInsight {
-  const description = log.inferredItems.join(', ') || 'Meal logged';
+  const description = resolveMealTitle(log);
   const { nutrients, tags } = deriveFromItems(log.inferredItems);
 
   if (log.symptomNotes?.toLowerCase().includes('nausea')) {
     tags.unshift('nausea-friendly');
   }
 
+  if (log.macros) {
+    const fromScan: MealNutrientAmount[] = [
+      { label: 'Protein', amount: `~${Math.round(log.macros.proteinG)} g` },
+      { label: 'Fat', amount: `~${Math.round(log.macros.fatsG)} g` },
+      { label: 'Carbs', amount: `~${Math.round(log.macros.carbsG)} g` },
+    ];
+    const withoutMacros = nutrients.filter(
+      (n) => !['Protein', 'Fat', 'Fats', 'Healthy fats', 'Carbs'].includes(n.label)
+    );
+    return {
+      description,
+      sourceLabel: SOURCE_LABELS[log.source],
+      nutrients: [...fromScan, ...withoutMacros],
+      tags: [...new Set(tags)],
+    };
+  }
+
   return {
     description,
     sourceLabel: SOURCE_LABELS[log.source],
     nutrients,
-    tags: [...new Set(tags)].slice(0, 4),
+    tags: [...new Set(tags)],
   };
 }
 

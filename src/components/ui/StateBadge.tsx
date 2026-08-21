@@ -17,7 +17,7 @@ export function StateBadge({ label, variant = 'default' }: StateBadgeProps) {
         variant === 'muted' && styles.muted,
       ]}
     >
-      <ThemedText variant="caption" style={styles.text}>
+      <ThemedText variant="label" style={styles.text}>
         {label}
       </ThemedText>
     </View>
@@ -42,6 +42,5 @@ const styles = StyleSheet.create({
   },
   text: {
     color: colors.text,
-    fontWeight: '500',
   },
 });

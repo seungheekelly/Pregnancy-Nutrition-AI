@@ -1,14 +1,16 @@
+import { withCurrentPregnancyTiming } from '@/src/features/bio-twin/pregnancy-timing';
 import type { BioDigitalTwin } from '@/src/features/bio-twin/types';
 
 export function generateClinicianSummary(profile: BioDigitalTwin): string {
+  const current = withCurrentPregnancyTiming(profile);
   const lines: string[] = [
     'Pregnancy Nutrition Summary',
     `Generated: ${new Date().toLocaleDateString()}`,
     '',
     '--- Profile ---',
-    `Trimester: ${profile.trimester}`,
-    `Week: ${profile.weekOfPregnancy}`,
-    profile.dueDate ? `Due date: ${profile.dueDate}` : '',
+    `Trimester: ${current.trimester}`,
+    `Week: ${current.weekOfPregnancy}`,
+    current.dueDate ? `Due date: ${current.dueDate}` : '',
     '',
     '--- Dietary Restrictions ---',
     profile.dietaryRestrictions.length > 0 ? profile.dietaryRestrictions.join(', ') : 'None noted',

@@ -79,7 +79,7 @@ export default function BasicInfoScreen() {
           Dietary preferences
         </ThemedText>
         <ThemedText variant="bodySmall" muted>
-          Select anything you follow — we'll tailor suggestions accordingly.
+          Select anything you follow. We'll tailor suggestions accordingly.
         </ThemedText>
         <View style={styles.grid}>
           {DIETARY_RESTRICTIONS.map((restriction) => {

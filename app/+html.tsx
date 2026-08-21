@@ -52,4 +52,18 @@ body {
   body {
     background-color: #3D3832;
   }
+}
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(89, 70, 61, 0.35) transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 2px;
+}
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(89, 70, 61, 0.35);
+  border-radius: 999px;
 }`;

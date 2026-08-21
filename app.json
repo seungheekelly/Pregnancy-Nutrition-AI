@@ -36,10 +36,19 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Mothered to use your camera to log meals and scan documents.",
+          "microphonePermission": "Allow Mothered to use your microphone for voice logging.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Mothered to access your photos to scan medical documents.",
-          "cameraPermission": "Allow Mothered to use your camera to scan prescriptions and blood work."
+          "photosPermission": "Allow Mothered to access your photos to log meals and scan medical documents.",
+          "cameraPermission": "Allow Mothered to use your camera to log meals and scan prescriptions and blood work."
         }
       ],
       [

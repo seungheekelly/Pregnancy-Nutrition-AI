@@ -1,15 +1,21 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
-import { GlassIcon } from '@/src/components/home/GlassIcon';
-import { Card } from '@/src/components/ui/Card';
+import { HydrationLogSheet } from '@/src/components/home/HydrationLogSheet';
+import { WaterWaveBackground, hydrationPalette } from '@/src/components/home/WaterWaveBackground';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, radius, spacing } from '@/src/constants/design';
-import { getActiveHydrationReminder } from '@/src/features/hydration/reminder-logic';
-import { scheduleHydrationReminders } from '@/src/features/hydration/service';
+import { copy } from '@/src/constants/copy';
+import { colors, radius, shadows, spacing } from '@/src/constants/design';
 import { useBioTwinStore } from '@/src/features/bio-twin/store';
+import {
+  DAILY_HYDRATION_TARGET_ML,
+  formatHydrationMl,
+  getHydrationWaveFill,
+  getTodayHydrationLogs,
+  getTodayHydrationMl,
+} from '@/src/features/hydration/intake';
 import type { BioDigitalTwin } from '@/src/types';
 
 interface HydrationReminderProps {
@@ -17,117 +23,102 @@ interface HydrationReminderProps {
 }
 
 export function HydrationReminder({ profile }: HydrationReminderProps) {
-  const dismissHydrationReminder = useBioTwinStore((s) => s.dismissHydrationReminder);
-  const updateSettings = useBioTwinStore((s) => s.updateSettings);
-  const [tick, setTick] = useState(0);
+  const logHydrationIntake = useBioTwinStore((s) => s.logHydrationIntake);
+  const deleteHydrationIntake = useBioTwinStore((s) => s.deleteHydrationIntake);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
-  useEffect(() => {
-    const id = setInterval(() => setTick((value) => value + 1), 60_000);
-    return () => clearInterval(id);
-  }, []);
-
-  const reminder = useMemo(() => getActiveHydrationReminder(profile), [profile, tick]);
-
-  if (!reminder) return null;
+  const todayMl = getTodayHydrationMl(profile);
+  const todayLogs = getTodayHydrationLogs(profile);
+  const subtitle = `${todayMl.toLocaleString()} of ${formatHydrationMl(DAILY_HYDRATION_TARGET_ML)}`;
 
   return (
-    <Card variant="glass" style={styles.card}>
-      <View style={styles.topRow}>
-        <View style={styles.copy}>
-          <ThemedText variant="subtitle">{reminder.question}</ThemedText>
-          <ThemedText variant="caption" muted style={styles.tip}>
-            {reminder.tip}
-          </ThemedText>
-        </View>
-        <View style={styles.actions}>
-          <Pressable
-            onPress={() => router.push('/hydration-guide')}
-            style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Open hydration guide"
-          >
-            <SymbolView name={{ ios: 'info.circle', android: 'info', web: 'info' }} size={20} tintColor={colors.textMuted} />
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              void updateSettings({ hydrationReminderEnabled: false }).then(() => scheduleHydrationReminders(false));
-            }}
-            style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Turn off hydration reminders"
-          >
-            <SymbolView
-              name={{ ios: 'bell.slash', android: 'notifications_off', web: 'notifications_off' }}
-              size={18}
-              tintColor={colors.textMuted}
-            />
-          </Pressable>
-        </View>
+    <>
+      <View style={styles.card}>
+        <Pressable
+          onPress={() => setSheetOpen(true)}
+          style={({ pressed }) => [styles.hit, pressed && styles.cardPressed]}
+          accessibilityRole="button"
+          accessibilityLabel={`${copy.hydrationLog.prompt}. ${subtitle}. Open to log water.`}
+        >
+          <WaterWaveBackground fillRatio={getHydrationWaveFill(todayMl)} />
+          <View style={styles.content}>
+            <ThemedText variant="subtitle" style={styles.prompt}>
+              {copy.hydrationLog.prompt}
+            </ThemedText>
+            <ThemedText variant="caption" muted style={styles.subtitle}>
+              {subtitle}
+            </ThemedText>
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push('/hydration-guide')}
+          style={({ pressed }) => [styles.infoButton, pressed && styles.infoButtonPressed]}
+          accessibilityRole="button"
+          accessibilityLabel={copy.hydrationLog.openGuide}
+          hitSlop={8}
+        >
+          <SymbolView
+            name={{ ios: 'info.circle', android: 'info', web: 'info' }}
+            size={18}
+            tintColor={colors.textMuted}
+          />
+        </Pressable>
       </View>
 
-      <Pressable
-        onPress={() => void dismissHydrationReminder(reminder.slot.id)}
-        style={({ pressed }) => [styles.yesRow, pressed && styles.yesRowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Yes, I had water"
-      >
-        <GlassIcon size={28} filled color={colors.cta} waterColor={colors.warmLight} />
-        <ThemedText variant="body" style={styles.yesLabel}>
-          Yes
-        </ThemedText>
-      </Pressable>
-    </Card>
+      <HydrationLogSheet
+        visible={sheetOpen}
+        todayMl={todayMl}
+        logs={todayLogs}
+        onAdd={(ml, source) => void logHydrationIntake(ml, source)}
+        onDelete={(id) => void deleteHydrationIntake(id)}
+        onClose={() => setSheetOpen(false)}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    gap: spacing.sm,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  copy: {
     flex: 1,
-    gap: 4,
+    minHeight: 148,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: hydrationPalette.card,
+    ...shadows.card,
   },
-  tip: {
-    lineHeight: 16,
+  hit: {
+    flex: 1,
   },
-  actions: {
-    flexDirection: 'row',
-    gap: 4,
+  cardPressed: {
+    opacity: 0.94,
+    transform: [{ scale: 0.995 }],
   },
-  iconButton: {
-    width: 32,
-    height: 32,
+  content: {
+    flex: 1,
+    padding: spacing.md,
+    paddingRight: 40,
+    zIndex: 1,
+    gap: 2,
+  },
+  prompt: {
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    maxWidth: '92%',
+  },
+  infoButton: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    width: 28,
+    height: 28,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
-  iconButtonPressed: {
+  infoButtonPressed: {
     opacity: 0.7,
-    backgroundColor: colors.surfaceMuted,
-  },
-  yesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    backgroundColor: colors.surface,
-  },
-  yesRowPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
-  },
-  yesLabel: {
-    fontWeight: '500',
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
   },
 });

@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { Card } from '@/src/components/ui/Card';
+import { CitationSources } from '@/src/components/ui/CitationSources';
 import { Disclaimer } from '@/src/components/ui/Disclaimer';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { spacing } from '@/src/constants/design';
@@ -18,7 +19,7 @@ export default function HydrationGuideScreen() {
   return (
     <Screen stackHeader tabBarInset={false}>
       <ThemedText variant="body" muted style={styles.intro}>
-        A gentle reference for pregnancy hydration — sip through the day, no measuring required.
+        A gentle reference for pregnancy hydration. Sip through the day, no measuring required.
       </ThemedText>
 
       <Card style={styles.section}>
@@ -33,14 +34,33 @@ export default function HydrationGuideScreen() {
             </ThemedText>
           </View>
         ))}
+        <CitationSources citationIds={['hydration_acog']} compact />
       </Card>
 
       {HYDRATION_GUIDE_SECTIONS.map((section) => (
         <Card key={section.title} style={styles.section}>
           <ThemedText variant="subtitle">{section.title}</ThemedText>
           <ThemedText variant="body">{section.body}</ThemedText>
+          <CitationSources citationIds={section.citationIds} compact />
         </Card>
       ))}
+
+      <CitationSources
+        citationIds={[
+          'hydration_acog',
+          'hydration_pmc',
+          'blood_volume',
+          'amniotic_fluid',
+          'nausea_nhs',
+          'acog_nausea_detail',
+          'caffeine_acog',
+          'caffeine_fda',
+          'food_safety_cdc',
+          'food_safety_fda',
+          'fiber_nhs',
+        ]}
+        title="Health sources"
+      />
 
       <Disclaimer />
     </Screen>

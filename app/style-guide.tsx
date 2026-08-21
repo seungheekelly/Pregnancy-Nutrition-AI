@@ -4,6 +4,7 @@ import { Screen } from '@/src/components/layout/Screen';
 import { AppLogo } from '@/src/components/ui/AppLogo';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
+import { DisplayNumber } from '@/src/components/ui/DisplayNumber';
 import { GradientBackground } from '@/src/components/ui/GradientBackground';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, fonts, gradients, palette, radius, spacing, typography } from '@/src/constants/design';
@@ -16,7 +17,7 @@ type SwatchSpec = {
 };
 
 const BRAND_SWATCHES: SwatchSpec[] = [
-  { name: 'Cream', hex: palette.cream, usage: 'Page background — light beige near white', large: true },
+  { name: 'Cream', hex: palette.cream, usage: 'Page background, light beige near white', large: true },
   { name: 'Blush', hex: palette.blush, usage: 'Soft highlights, hero gradients', large: true },
   { name: 'Sand', hex: palette.sand, usage: 'Warm secondary surfaces', large: true },
   { name: 'Taupe', hex: palette.taupe, usage: 'Primary accent & interactive states', large: true },
@@ -124,7 +125,7 @@ export default function StyleGuideScreen() {
           Style guide
         </ThemedText>
         <ThemedText variant="body" muted style={styles.heroSubtitle}>
-          Earthy warmth with soft blush gradients — calm, nurturing, and modern.
+          Earthy warmth with soft blush gradients. Calm, nurturing, and modern.
         </ThemedText>
       </View>
 
@@ -176,7 +177,7 @@ export default function StyleGuideScreen() {
       <View style={styles.section}>
         <SectionLabel>TYPOGRAPHY</SectionLabel>
         <ThemedText variant="subtitle" style={styles.sectionTitle}>
-          Two-font system
+          Three-font system
         </ThemedText>
 
         <Card style={styles.typeCard}>
@@ -213,7 +214,7 @@ export default function StyleGuideScreen() {
         <Card style={styles.typeCard}>
           <View style={styles.fontHeader}>
             <ThemedText variant="bodySmall" style={styles.fontName}>
-              KoHo
+              Lato
             </ThemedText>
             <ThemedText variant="caption" muted>
               All UI copy, labels, and buttons
@@ -249,7 +250,7 @@ export default function StyleGuideScreen() {
           />
           <TypeSpecimen
             label="Body"
-            sample="Nutrition guidance that meets you where you are — no streaks, no guilt."
+            sample="Nutrition guidance that meets you where you are. No streaks, no guilt."
             meta={`${typography.body.fontSize} / ${typography.body.lineHeight} · Regular`}
             fontFamily={fonts.body}
             fontSize={typography.body.fontSize}
@@ -277,6 +278,54 @@ export default function StyleGuideScreen() {
             color={colors.textLight}
           />
         </Card>
+
+        <Card style={styles.typeCard}>
+          <View style={styles.fontHeader}>
+            <ThemedText variant="bodySmall" style={styles.fontName}>
+              Huninn
+            </ThemedText>
+            <ThemedText variant="caption" muted>
+              Subheaders & standalone numbers — never inside body sentences
+            </ThemedText>
+          </View>
+          <TypeSpecimen
+            label="Subtitle"
+            sample="Nutrients today"
+            meta={`${typography.subtitle.fontSize} / ${typography.subtitle.lineHeight} · Regular`}
+            fontFamily={fonts.display}
+            fontSize={typography.subtitle.fontSize}
+            lineHeight={typography.subtitle.lineHeight}
+            fontWeight="400"
+          />
+          <View style={styles.divider} />
+          <View style={styles.displayRow}>
+            <ThemedText variant="caption" muted style={styles.displayLabel}>
+              Display hero
+            </ThemedText>
+            <DisplayNumber value="1,842" variant="hero" />
+            <ThemedText variant="caption" muted>
+              Calorie totals, large stats
+            </ThemedText>
+          </View>
+          <View style={styles.displayRow}>
+            <ThemedText variant="caption" muted style={styles.displayLabel}>
+              Display md + suffix
+            </ThemedText>
+            <DisplayNumber value={24} suffix="g" variant="md" />
+            <ThemedText variant="caption" muted>
+              Macro rings — number in Huninn, unit in Lato
+            </ThemedText>
+          </View>
+          <View style={styles.displayRow}>
+            <ThemedText variant="caption" muted style={styles.displayLabel}>
+              Week chip
+            </ThemedText>
+            <DisplayNumber value={24} variant="md" />
+            <ThemedText variant="caption" muted>
+              Standalone numeric labels only
+            </ThemedText>
+          </View>
+        </Card>
       </View>
 
       <View style={styles.section}>
@@ -296,7 +345,7 @@ export default function StyleGuideScreen() {
               </ThemedText>
               <AppLogo size={44} style={styles.welcomeLogo} />
               <ThemedText variant="bodySmall" style={styles.welcomeSubtitle}>
-                Personalized nutrition that adapts to your pregnancy — stored on your device.
+                Personalized nutrition that adapts to your pregnancy, stored on your device.
               </ThemedText>
               <Button
                 title="Get started"
@@ -319,7 +368,7 @@ export default function StyleGuideScreen() {
             titleStyle={styles.welcomeCtaText}
           />
           <ThemedText variant="caption" muted>
-            {colors.cta} fill · pill radius · KoHo 15 / white label
+            {colors.cta} fill · pill radius · Lato 15 / white label
           </ThemedText>
 
           <View style={styles.divider} />
@@ -490,6 +539,13 @@ const styles = StyleSheet.create({
   },
   typeLabel: {
     fontWeight: '500',
+  },
+  displayRow: {
+    gap: spacing.xs,
+  },
+  displayLabel: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
   divider: {
     height: 1,

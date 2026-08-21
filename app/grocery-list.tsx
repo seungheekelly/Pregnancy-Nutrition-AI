@@ -14,7 +14,7 @@ export default function GroceryListScreen() {
   return (
     <Screen>
       <ThemedText variant="body" muted style={styles.intro}>
-        Prepared for your current phase and symptoms — adjust as needed.
+        Prepared for your current phase and symptoms. Adjust as needed.
       </ThemedText>
 
       <Card style={styles.list}>
@@ -26,7 +26,7 @@ export default function GroceryListScreen() {
       </Card>
 
       <ThemedText variant="caption" muted style={styles.note}>
-        No checklist pressure — use this as a gentle prep guide for easier days ahead.
+        No checklist pressure. Use this as a gentle prep guide for easier days ahead.
       </ThemedText>
     </Screen>
   );

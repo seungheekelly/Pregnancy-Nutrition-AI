@@ -3,11 +3,15 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
-    "@expo-google-fonts/koho": "^0.4.1",
+    "@expo-google-fonts/huninn": "^0.4.2",
+    "@expo-google-fonts/lato": "^0.4.1",
     "@react-native-async-storage/async-storage": "^3.1.1",
+    "@shopify/react-native-skia": "2.6.2",
     "convex": "^1.43.0",
     "expo": "~57.0.8",
+    "expo-blur": "~57.0.2",
     "expo-build-properties": "~57.0.8",
+    "expo-camera": "~57.0.3",
     "expo-constants": "~57.0.7",
     "expo-file-system": "~57.0.1",
     "expo-image": "~57.0.1",
@@ -48,7 +52,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web --host lan",
     "convex:dev": "convex dev",
-    "convex:deploy": "convex deploy"
+    "convex:deploy": "convex deploy",
+    "postinstall": "node node_modules/@shopify/react-native-skia/scripts/setup-canvaskit.js"
   },
   "private": true
 }

@@ -29,7 +29,7 @@ export default function PrescriptionsScreen() {
         </ThemedText>
         <ThemedText variant="hero">Your prescriptions</ThemedText>
         <ThemedText variant="body" muted>
-          Prenatal vitamins, supplements, or medications — stored only on your device.
+          Prenatal vitamins, supplements, or medications, stored only on your device.
         </ThemedText>
 
         <Card style={styles.form}>

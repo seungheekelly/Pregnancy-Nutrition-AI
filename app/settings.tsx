@@ -37,7 +37,7 @@ export default function SettingsScreen() {
     if (value) {
       Alert.alert(
         'Hydration reminders on',
-        'Gentle check-ins throughout the day — tap Yes when you have had something to drink. No tracking, no streaks.'
+        'Gentle check-ins throughout the day. Tap Yes when you have had something to drink. No tracking, no streaks.'
       );
     }
   };
@@ -52,7 +52,7 @@ export default function SettingsScreen() {
 
   const handleWearableConnect = async () => {
     await connectWearable('apple-health');
-    setWearableStatus('Placeholder — integration coming soon');
+    setWearableStatus('Placeholder. Integration coming soon');
   };
 
   return (
@@ -89,7 +89,7 @@ export default function SettingsScreen() {
           <View style={styles.rowText}>
             <ThemedText variant="body">Hydration reminders</ThemedText>
             <ThemedText variant="bodySmall" muted>
-              Gentle check-ins on your home screen — no measuring, no guilt
+              Gentle check-ins on your home screen. No measuring, no guilt.
             </ThemedText>
           </View>
           <Switch
@@ -107,7 +107,7 @@ export default function SettingsScreen() {
           <View style={styles.rowText}>
             <ThemedText variant="body">Good enough mode</ThemedText>
             <ThemedText variant="bodySmall" muted>
-              Stop new suggestions — just affirm what you've eaten
+              Stop new suggestions. Just affirm what you've eaten.
             </ThemedText>
           </View>
           <Switch
@@ -142,13 +142,14 @@ export default function SettingsScreen() {
       <Card style={styles.section}>
         <ThemedText variant="body">Wearable / HRV</ThemedText>
         <ThemedText variant="bodySmall" muted>
-          Early nausea detection via heart rate variability — {wearableStatus}
+          Early nausea detection via heart rate variability. {wearableStatus}
         </ThemedText>
         <Button title="Connect wearable (placeholder)" variant="secondary" onPress={handleWearableConnect} />
       </Card>
 
       <View style={styles.links}>
         <Button title="Style guide" variant="ghost" onPress={() => router.push('/style-guide')} />
+        <Button title="Glass style guide" variant="ghost" onPress={() => router.push('/style-guide-glass')} />
         <Button title="Prep for appointment" variant="secondary" onPress={() => router.push('/clinician-export')} />
         <Button title="Translate my chart" variant="ghost" onPress={() => router.push('/chart-translate')} />
       </View>

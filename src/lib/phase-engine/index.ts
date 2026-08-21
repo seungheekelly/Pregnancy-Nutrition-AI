@@ -1,14 +1,25 @@
 import type { BioDigitalTwin } from '@/src/features/bio-twin/types';
+import { withCurrentPregnancyTiming } from '@/src/features/bio-twin/pregnancy-timing';
 import type { CapacityLevel, Recommendation } from '@/src/types';
 import { copy } from '@/src/constants/copy';
+import { formatSymptomLabel } from '@/src/features/home/check-in-constants';
+import {
+  getFeelingContext,
+  hydrationClause,
+  suggestionLabelForContext,
+  suggestionLabelForRecommendation,
+} from '@/src/features/home/feeling-context';
+import { getCuratedMealPreview } from '@/src/features/meals/recipe-catalog';
 import { getRecommendationsForProfile } from '@/src/features/recommendations/service';
 
 export interface HomeState {
   capacityLevel: CapacityLevel;
   stateLabel: string;
   primaryHint: string;
+  suggestionLabel: string;
   primaryRecommendation: Recommendation | null;
-  secondaryRecommendations: Recommendation[];
+  suggestions: Recommendation[];
+  curatedMeals: Recommendation[];
   showDetailedSuggestions: boolean;
   isGoodEnoughMode: boolean;
 }
@@ -19,26 +30,34 @@ export function resolveCapacityLevel(profile: BioDigitalTwin): CapacityLevel {
 }
 
 export function getHomeState(profile: BioDigitalTwin): HomeState {
-  const capacityLevel = resolveCapacityLevel(profile);
-  const recommendations = getRecommendationsForProfile(profile);
+  const currentProfile = withCurrentPregnancyTiming(profile);
+  const capacityLevel = resolveCapacityLevel(currentProfile);
+  const suggestions = getRecommendationsForProfile(currentProfile);
   const isGoodEnoughMode = capacityLevel === 'good-enough';
+  const context = getFeelingContext(currentProfile);
 
-  const primaryRecommendation = isGoodEnoughMode ? null : recommendations[0] ?? null;
-  const secondaryRecommendations = isGoodEnoughMode ? [] : recommendations.slice(1, 3);
+  const primaryRecommendation = suggestions[0] ?? null;
+  const curatedMeals = getCuratedMealPreview(currentProfile, primaryRecommendation?.id);
 
-  const hintMap: Record<CapacityLevel, string> = {
-    normal: copy.hints.default,
-    low: copy.hints.iron,
-    nausea: 'Gentle, bland options may sit better today — no pressure to eat more.',
-    'good-enough': copy.goodEnough.body,
-  };
+  const primaryHint =
+    context.focus.kind === 'restore'
+      ? `Short night. ${hydrationClause(context)}`
+      : context.focus.kind === 'hydration'
+        ? hydrationClause(context)
+        : context.focus.kind === 'symptom'
+          ? `${formatSymptomLabel(context.focus.entry)} today. ${hydrationClause(context)}`
+          : hydrationClause(context);
 
   return {
     capacityLevel,
     stateLabel: copy.capacityStates[capacityLevel],
-    primaryHint: hintMap[capacityLevel],
+    primaryHint,
+    suggestionLabel: primaryRecommendation
+      ? suggestionLabelForRecommendation(primaryRecommendation, context)
+      : suggestionLabelForContext(context),
     primaryRecommendation,
-    secondaryRecommendations,
+    suggestions,
+    curatedMeals,
     showDetailedSuggestions: !isGoodEnoughMode && capacityLevel !== 'nausea',
     isGoodEnoughMode,
   };
@@ -50,34 +69,56 @@ export function getPartnerSummary(profile: BioDigitalTwin): {
   moodNote: string;
 } {
   const state = getHomeState(profile);
+  const context = getFeelingContext(profile);
+  const foodTitles =
+    state.suggestions.length > 0
+      ? state.suggestions.map((rec) => rec.title)
+      : state.primaryRecommendation
+        ? [state.primaryRecommendation.title]
+        : [];
+
+  if (context.focus.kind === 'restore') {
+    return {
+      headline: 'She had a short night. A steady day helps most',
+      suggestions: [...(foodTitles.length > 0 ? foodTitles : ['Offer an easy iron-rich bite']), hydrationClause(context)],
+      moodNote: `Last night's sleep is her current status. Today's support is food, fluids, and rest, not monitoring.`,
+    };
+  }
+
+  if (context.focus.kind === 'hydration') {
+    return {
+      headline: 'Fluids matter most for her today',
+      suggestions: [
+        ...(foodTitles.length > 0 ? foodTitles : ["Offer water without asking how much she's had"]),
+        hydrationClause(context),
+      ],
+      moodNote: `Symptoms and hydration together shape what will feel doable. Offer help, not monitoring.`,
+    };
+  }
+
+  if (context.focus.kind === 'symptom') {
+    const label = formatSymptomLabel(context.focus.entry).toLowerCase();
+    return {
+      headline: `She's logged ${label} today`,
+      suggestions: [...(foodTitles.length > 0 ? foodTitles : ['Keep bland snacks nearby']), hydrationClause(context)],
+      moodNote: `Symptoms and hydration together shape what will feel doable. Offer help, not monitoring.`,
+    };
+  }
 
   if (state.isGoodEnoughMode) {
     return {
-      headline: 'She\'s having a low-capacity day',
-      suggestions: ['Offer water without asking how much she\'s had', 'Keep bland snacks nearby — crackers, toast, ginger tea'],
-      moodNote: 'She\'s in good-enough mode — affirming whatever she eats is enough.',
-    };
-  }
-
-  if (state.capacityLevel === 'nausea') {
-    return {
-      headline: 'Nausea day — gentle support helps',
-      suggestions: ['Cold foods often sit better than hot meals', 'Ginger tea or crackers may help', 'Avoid strong smells in the kitchen'],
-      moodNote: 'Low appetite is common — not a sign she\'s failing.',
-    };
-  }
-
-  if (state.capacityLevel === 'low') {
-    return {
-      headline: 'Low appetite today',
-      suggestions: state.secondaryRecommendations.map((r) => r.title).slice(0, 2),
-      moodNote: 'Small, nutrient-dense options work better than big meals.',
+      headline: "She's having a low-capacity day",
+      suggestions: [
+        "Offer water without asking how much she's had",
+        'Keep bland snacks nearby: crackers, toast, ginger tea',
+      ],
+      moodNote: "She's in good-enough mode, affirming whatever she eats is enough.",
     };
   }
 
   return {
-    headline: 'Steady day — light support is enough',
-    suggestions: state.primaryRecommendation ? [state.primaryRecommendation.title] : ['Hydration and balanced meals'],
-    moodNote: 'She\'s doing well — offer help, not monitoring.',
+    headline: 'Steady day. Light support is enough',
+    suggestions: foodTitles.length > 0 ? [...foodTitles, hydrationClause(context)] : [hydrationClause(context)],
+    moodNote: "She's doing well. Offer help, not monitoring.",
   };
 }

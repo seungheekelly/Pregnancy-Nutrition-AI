@@ -149,7 +149,46 @@ class WebDatabase {
         symptom_notes: params[4],
         emotional_tone: params[5],
         logged_at: params[6],
+        meal_slot: params[7] ?? null,
+        image_uri: params[8] ?? null,
+        macros_json: params[9] ?? null,
+        title: params[10] ?? null,
       });
+    } else if (q.startsWith('UPDATE meal_logs SET meal_slot = ?, logged_at')) {
+      const id = params[6];
+      const idx = this.store.meal_logs.findIndex((r) => r.id === id);
+      if (idx >= 0) {
+        this.store.meal_logs[idx] = {
+          ...this.store.meal_logs[idx],
+          meal_slot: params[0],
+          logged_at: params[1],
+          inferred_items: params[2],
+          image_uri: params[3],
+          macros_json: params[4],
+          title: params[5],
+        };
+      }
+    } else if (q.startsWith('UPDATE meal_logs SET meal_slot')) {
+      const id = params[1];
+      const idx = this.store.meal_logs.findIndex((r) => r.id === id);
+      if (idx >= 0) {
+        this.store.meal_logs[idx] = {
+          ...this.store.meal_logs[idx],
+          meal_slot: params[0],
+        };
+      }
+    } else if (q.startsWith('INSERT INTO symptom_logs')) {
+      this.store.symptom_logs.push({
+        id: params[0],
+        profile_id: params[1],
+        symptom: params[2],
+        severity: params[3],
+        logged_at: params[4],
+      });
+    } else if (q.startsWith('DELETE FROM symptom_logs WHERE id = ?')) {
+      this.store.symptom_logs = this.store.symptom_logs.filter((r) => r.id !== params[0]);
+    } else if (q.startsWith('DELETE FROM meal_logs WHERE id = ?')) {
+      this.store.meal_logs = this.store.meal_logs.filter((r) => r.id !== params[0]);
     } else if (q.startsWith('DELETE FROM prescriptions WHERE profile_id = ?')) {
       this.store.prescriptions = this.store.prescriptions.filter((r) => r.profile_id !== params[0]);
     } else if (q.startsWith('DELETE FROM lab_results WHERE profile_id = ?')) {

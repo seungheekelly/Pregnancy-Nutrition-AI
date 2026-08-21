@@ -19,7 +19,7 @@ export default function DietaryRestrictionsScreen() {
         </ThemedText>
         <ThemedText variant="hero">Dietary needs</ThemedText>
         <ThemedText variant="body" muted>
-          Select anything that applies — we'll tailor suggestions accordingly.
+          Select anything that applies. We'll tailor suggestions accordingly.
         </ThemedText>
 
         <View style={styles.grid}>

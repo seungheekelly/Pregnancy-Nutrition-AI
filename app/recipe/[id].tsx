@@ -1,21 +1,65 @@
+import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
-import { Card } from '@/src/components/ui/Card';
-import { Disclaimer } from '@/src/components/ui/Disclaimer';
+import { AddToPlanSheet } from '@/src/components/meals/AddToPlanSheet';
+import { MealDetail } from '@/src/components/meals/MealDetail';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { spacing } from '@/src/constants/design';
-import { getRecommendationById } from '@/src/features/recommendations/service';
-import { getCitations } from '@/src/lib/medical/citations';
+import { colors } from '@/src/constants/design';
+import { useBioTwinStore } from '@/src/features/bio-twin/store';
+import { parseLocalDateKey } from '@/src/features/home/check-in-constants';
+import {
+  defaultSlotForRecipe,
+  getHydratedRecipeById,
+  getMealPlanItems,
+  isMealSaved,
+  isRecipe,
+  plannedSlotsForRecipe,
+  recipeSlots,
+} from '@/src/features/meals/recipe-catalog';
+import {
+  getRecommendationById,
+  getWhyHelpsForRecommendation,
+} from '@/src/features/recommendations/service';
+
+function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 export default function RecipeScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const rec = getRecommendationById(id ?? '');
+  const { id, date: dateParam } = useLocalSearchParams<{
+    id: string;
+    date?: string | string[];
+  }>();
+  const profile = useBioTwinStore((s) => s.profile);
+  const addMealPlanItem = useBioTwinStore((s) => s.addMealPlanItem);
+  const saveMeal = useBioTwinStore((s) => s.saveMeal);
+  const unsaveMeal = useBioTwinStore((s) => s.unsaveMeal);
+  const [slotSheetOpen, setSlotSheetOpen] = useState(false);
+  const planDate = parseLocalDateKey(firstParam(dateParam) ?? '') ?? new Date();
+
+  const rec =
+    getHydratedRecipeById(id ?? '') ?? getRecommendationById(id ?? '');
+  const why = rec ? getWhyHelpsForRecommendation(rec) : null;
+  const slots = rec ? recipeSlots(rec) : [];
+  const planItems = profile ? getMealPlanItems(profile, planDate) : [];
+  const plannedSlots = rec ? plannedSlotsForRecipe(planItems, rec.id) : [];
+  const canPlan = rec ? isRecipe(rec) : false;
+  const saved = rec ? isMealSaved(profile?.settings.savedMeals, rec.id) : false;
+
+  const handleAddToPlan = () => {
+    if (!rec) return;
+    const remaining = slots.filter((slot) => !plannedSlots.includes(slot));
+    if (remaining.length === 1) {
+      void addMealPlanItem(rec.id, remaining[0], planDate);
+      return;
+    }
+    setSlotSheetOpen(true);
+  };
 
   if (!rec) {
     return (
-      <Screen>
+      <Screen stackHeader backgroundColor={colors.surface}>
         <ThemedText variant="body" muted>
           Recipe not found.
         </ThemedText>
@@ -23,72 +67,34 @@ export default function RecipeScreen() {
     );
   }
 
-  const citations = getCitations(rec.citationIds);
-
   return (
-    <Screen>
-      <ThemedText variant="hero" style={styles.title}>
-        {rec.title}
-      </ThemedText>
-      <ThemedText variant="body" muted>
-        {rec.description}
-      </ThemedText>
+    <Screen padded={false} stackHeader tabBarInset={false} backgroundColor={colors.surface}>
+      <MealDetail
+        rec={rec}
+        why={why}
+        canPlan={canPlan}
+        plannedSlots={plannedSlots}
+        saved={saved}
+        onAddToPlan={handleAddToPlan}
+        onToggleSave={() => {
+          if (saved) {
+            void unsaveMeal(rec.id);
+            return;
+          }
+          void saveMeal(rec.id, defaultSlotForRecipe(rec));
+        }}
+      />
 
-      {rec.prepTime && (
-        <ThemedText variant="bodySmall" muted style={styles.prep}>
-          Prep time: {rec.prepTime}
-        </ThemedText>
-      )}
-
-      <Card style={styles.why}>
-        <ThemedText variant="subtitle">Why this helps</ThemedText>
-        <ThemedText variant="body">{rec.plainLanguageWhy}</ThemedText>
-      </Card>
-
-      {rec.ingredients && rec.ingredients.length > 0 && (
-        <Card style={styles.ingredients}>
-          <ThemedText variant="subtitle">Ingredients</ThemedText>
-          {rec.ingredients.map((item) => (
-            <ThemedText key={item} variant="bodySmall">
-              · {item}
-            </ThemedText>
-          ))}
-        </Card>
-      )}
-
-      {citations.length > 0 && (
-        <View style={styles.citations}>
-          {citations.map((c) => (
-            <ThemedText key={c.id} variant="caption" muted>
-              Source: {c.source} — {c.quote ?? c.title}
-            </ThemedText>
-          ))}
-        </View>
-      )}
-
-      <Disclaimer />
+      <AddToPlanSheet
+        visible={slotSheetOpen}
+        recipe={rec}
+        plannedSlots={plannedSlots}
+        onSelect={(slot) => {
+          void addMealPlanItem(rec.id, slot, planDate);
+          setSlotSheetOpen(false);
+        }}
+        onClose={() => setSlotSheetOpen(false)}
+      />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  title: {
-    marginBottom: spacing.sm,
-  },
-  prep: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
-  },
-  why: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
-  },
-  ingredients: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
-  },
-  citations: {
-    marginTop: spacing.lg,
-    gap: spacing.xs,
-  },
-});

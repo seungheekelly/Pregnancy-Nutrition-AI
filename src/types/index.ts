@@ -7,17 +7,43 @@ export type DailyFeeling = 'good' | 'normal' | 'off' | 'rough';
 
 export type CheckInSymptomTag =
   | 'nausea'
-  | 'dizzy'
-  | 'exhausted'
-  | 'no-sleep'
+  | 'fatigue'
+  | 'back-pain'
   | 'headache'
+  | 'swelling'
   | 'heartburn'
-  | 'cramping';
+  | 'insomnia'
+  | 'cramping'
+  | 'dizziness'
+  | 'constipation'
+  | 'braxton-hicks'
+  | 'breathlessness'
+  | 'mood-swings'
+  | 'frequent-urination'
+  | 'other';
+
+export type SymptomSeverity = 'mild' | 'moderate' | 'severe';
+
+export interface CheckInSymptomEntry {
+  id: string;
+  tag: CheckInSymptomTag;
+  severity: SymptomSeverity;
+  note?: string;
+  customLabel?: string;
+  loggedAt: string;
+}
+
+export type SymptomLogDraft = {
+  tag: CheckInSymptomTag;
+  severity: SymptomSeverity;
+  note?: string;
+  customLabel?: string;
+};
 
 export interface DailyCheckIn {
   date: string;
   feeling: DailyFeeling;
-  symptoms: CheckInSymptomTag[];
+  symptoms: CheckInSymptomEntry[];
   completedAt: string;
 }
 
@@ -25,11 +51,14 @@ export type PregnancyPhase = 'pregnancy' | 'postpartum';
 
 export type LogSource = 'photo' | 'voice' | 'confirm' | 'manual';
 
+/** Approved authorities for in-app medical citations (user-facing). */
+export type CredibleSource = 'NHS' | 'ACOG' | 'FDA' | 'CDC' | 'PMC' | 'USDA';
+
 export interface Citation {
   id: string;
-  source: string;
+  source: CredibleSource;
   title: string;
-  url?: string;
+  url: string;
   quote?: string;
 }
 
@@ -66,17 +95,40 @@ export interface ConfirmableItem {
 export interface SymptomLog {
   id: string;
   symptom: string;
-  severity?: 'mild' | 'moderate' | 'severe';
+  severity?: SymptomSeverity;
   loggedAt: string;
+}
+
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+export interface MealMacros {
+  proteinG: number;
+  fatsG: number;
+  carbsG: number;
 }
 
 export interface MealLog {
   id: string;
   source: LogSource;
   inferredItems: string[];
+  /** Short menu-style meal name (e.g. "Avocado toast with scrambled eggs"). */
+  title?: string;
   symptomNotes?: string;
   emotionalTone?: string;
   loggedAt: string;
+  /** User-selected or time-inferred meal label. */
+  mealSlot?: MealSlot;
+  /** Optional photo URI/data URI for the nutrition calendar thumbnail. */
+  imageUri?: string;
+  /** Macro estimate from photo scan (preferred over keyword stubs when present). */
+  macros?: MealMacros;
+  /** Label or scan serving count used when logging (macros are stored scaled). */
+  servingCount?: number;
+}
+
+export interface RecipeNutrient {
+  label: string;
+  amount: string;
 }
 
 export interface Recommendation {
@@ -87,9 +139,66 @@ export interface Recommendation {
   plainLanguageWhy: string;
   citationIds: string[];
   symptomTags: string[];
+  /** Symptoms this food is a first-line pick for. Labels and ranking use these first. */
+  primaryTags?: string[];
+  /** Logged symptoms that make this a poor fit (e.g. extra fluids with insomnia). */
+  avoidTags?: string[];
   trimesterRange: [number, number];
   ingredients?: string[];
+  /** Step-by-step method for making this food. */
+  recipeSteps?: string[];
   prepTime?: string;
+  /** Breakfast / lunch / dinner / snack this recipe can fill. */
+  mealSlots?: MealSlot[];
+  /** Highlight nutrients for the recipe card and meal-plan page. */
+  nutrients?: RecipeNutrient[];
+  /** Concrete food/drink to photograph for the dashboard thumbnail. */
+  imageSubject?: string;
+  /** Label for today's context, set when ranking for a profile. */
+  contextLabel?: string;
+  /** The need this suggestion was picked for (symptom tag or hydration). */
+  contextNeed?: string;
+  /** Symptom-specific explanation plus nutrient roles for the detail page. */
+  whyHelps?: Partial<Record<string, RecommendationWhyHelps>>;
+}
+
+/** A recipe the user saved onto a day's meal plan (not yet a logged meal). */
+export interface MealPlanItem {
+  id: string;
+  recipeId?: string;
+  /** Set when the user types a meal instead of picking a catalog recipe. */
+  customTitle?: string;
+  slot: MealSlot;
+  date: string;
+  addedAt: string;
+}
+
+/** A recipe or custom meal saved to reuse across days. */
+export interface SavedMeal {
+  id: string;
+  recipeId?: string;
+  customTitle?: string;
+  defaultSlot: MealSlot;
+  savedAt: string;
+}
+
+export interface NutrientRole {
+  name: string;
+  role: string;
+}
+
+export interface RecommendationWhyHelps {
+  body: string;
+  nutrients: NutrientRole[];
+}
+
+export type HydrationLogSource = 'sip' | 'glass' | 'bottle' | 'custom';
+
+export interface HydrationLogEntry {
+  id: string;
+  ml: number;
+  loggedAt: string;
+  source: HydrationLogSource;
 }
 
 export interface AppSettings {
@@ -113,6 +222,14 @@ export interface AppSettings {
   dailyCheckIns?: Record<string, DailyCheckIn>;
   /** Date-keyed dismissed hydration reminder slot ids (YYYY-MM-DD). */
   hydrationDismissedSlots?: Record<string, string[]>;
+  /** Date-keyed milliliters of logged water (YYYY-MM-DD). Kept in sync with hydrationLogs. */
+  hydrationIntakeMl?: Record<string, number>;
+  /** Date-keyed hydration log entries (YYYY-MM-DD). */
+  hydrationLogs?: Record<string, HydrationLogEntry[]>;
+  /** Date-keyed planned recipes (YYYY-MM-DD). */
+  mealPlans?: Record<string, MealPlanItem[]>;
+  /** Meals saved to reuse on any day. */
+  savedMeals?: SavedMeal[];
 }
 
 export interface BioDigitalTwin {

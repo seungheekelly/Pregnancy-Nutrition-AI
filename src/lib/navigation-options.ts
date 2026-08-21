@@ -3,7 +3,7 @@ import type { NativeStackNavigationOptions } from '@react-navigation/native-stac
 
 import { colors, fonts, layout, palette } from '@/src/constants/design';
 
-/** Shared stack header styling — matches body typography (KoHo). */
+/** Shared stack header styling — matches body typography (Lato). */
 export function stackScreenOptions(title: string, backTitle = 'Back'): NativeStackNavigationOptions {
   const webStatusInset = Platform.OS === 'web' ? layout.statusBarHeight + layout.safeAreaExtra : undefined;
 
@@ -15,8 +15,8 @@ export function stackScreenOptions(title: string, backTitle = 'Back'): NativeSta
       backgroundColor: palette.cream,
     },
     headerTitleStyle: {
-      fontFamily: fonts.body,
-      fontWeight: '600',
+      fontFamily: fonts.bodyBold,
+      fontWeight: '700',
       fontSize: 17,
       color: colors.text,
     },

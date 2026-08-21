@@ -9,6 +9,7 @@ import { getConvexUrl, isConvexConfigured } from '@/src/lib/convex/client';
 export function ConvexConnectionStatus() {
   const configured = isConvexConfigured();
   const ping = useQuery(api.health.ping, configured ? {} : 'skip');
+  const scanStatus = useQuery(api.scanning.scanStatus, configured ? {} : 'skip');
 
   if (!configured) {
     return (
@@ -38,11 +39,23 @@ export function ConvexConnectionStatus() {
     );
   }
 
+  const fdcReady = scanStatus?.usdaFdcKeyConfigured === true;
+  const geminiReady = scanStatus?.geminiKeyConfigured === true;
+
   return (
     <View style={styles.connected}>
       <ThemedText variant="bodySmall">Connected to Mothered on Convex.</ThemedText>
       <ThemedText variant="caption" muted numberOfLines={1}>
         {getConvexUrl()}
+      </ThemedText>
+      <ThemedText variant="caption" muted>
+        USDA FoodData Central: {fdcReady ? 'API key set' : 'set USDA_FDC_API_KEY in Convex env'}
+      </ThemedText>
+      <ThemedText variant="caption" muted>
+        Gemini meal scan: {geminiReady ? 'API key set' : 'set GEMINI_API_KEY in Convex env'}
+      </ThemedText>
+      <ThemedText variant="caption" muted>
+        Suggestion photos: {geminiReady ? `Nano Banana 2 (${scanStatus?.imageModel ?? 'gemini-3.1-flash-image'}) — paid Gemini billing required` : 'uses the same Gemini key'}
       </ThemedText>
     </View>
   );

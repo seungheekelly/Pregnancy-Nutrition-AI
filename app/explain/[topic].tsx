@@ -1,12 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { Card } from '@/src/components/ui/Card';
+import { CitationSources } from '@/src/components/ui/CitationSources';
 import { Disclaimer } from '@/src/components/ui/Disclaimer';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, spacing } from '@/src/constants/design';
-import { getTopic, getTopicCitations } from '@/src/lib/medical/content';
+import { spacing } from '@/src/constants/design';
+import { getTopic } from '@/src/lib/medical/content';
 
 export default function ExplainTopicScreen() {
   const { topic } = useLocalSearchParams<{ topic: string }>();
@@ -21,8 +22,6 @@ export default function ExplainTopicScreen() {
       </Screen>
     );
   }
-
-  const citations = getTopicCitations(data);
 
   return (
     <Screen>
@@ -42,19 +41,7 @@ export default function ExplainTopicScreen() {
         )}
       </Card>
 
-      {citations.length > 0 && (
-        <View style={styles.citations}>
-          <ThemedText variant="subtitle">Sources</ThemedText>
-          {citations.map((c) => (
-            <Card key={c.id} variant="muted" style={styles.citation}>
-              <ThemedText variant="bodySmall" style={styles.citationSource}>
-                {c.source}
-              </ThemedText>
-              <ThemedText variant="bodySmall">{c.quote ?? c.title}</ThemedText>
-            </Card>
-          ))}
-        </View>
-      )}
+      <CitationSources citationIds={data.citationIds} />
 
       <Disclaimer />
     </Screen>
@@ -74,16 +61,5 @@ const styles = StyleSheet.create({
   trimester: {
     marginTop: spacing.sm,
     fontStyle: 'italic',
-  },
-  citations: {
-    marginTop: spacing.lg,
-    gap: spacing.sm,
-  },
-  citation: {
-    gap: spacing.xs,
-  },
-  citationSource: {
-    color: colors.accentDark,
-    fontWeight: '500',
   },
 });

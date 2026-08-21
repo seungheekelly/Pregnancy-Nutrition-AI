@@ -28,6 +28,6 @@ export function getNauseaEarlyWarning(_hrvTrend: number[]): {
 } {
   return {
     detected: false,
-    message: 'Wearable integration coming soon — HRV-based early nausea detection will appear here.',
+    message: 'Wearable integration coming soon. HRV-based early nausea detection will appear here.',
   };
 }

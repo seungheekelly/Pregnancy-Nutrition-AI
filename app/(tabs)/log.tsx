@@ -1,200 +1,498 @@
-import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Screen } from '@/src/components/layout/Screen';
-import { Button } from '@/src/components/ui/Button';
-import { Card } from '@/src/components/ui/Card';
+import { BackChevronIcon } from '@/src/components/meals/BackChevronIcon';
+import { GalleryPhotoIcon } from '@/src/components/meals/GalleryPhotoIcon';
+import { MealScanningIndicator } from '@/src/components/meals/MealScanningIndicator';
+import { ScanButtonIcon } from '@/src/components/meals/ScanButtonIcon';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, fonts, radius, spacing } from '@/src/constants/design';
-import { useBioTwinStore } from '@/src/features/bio-twin/store';
-import { translateCraving } from '@/src/features/cravings/service';
-import { mockAIProvider } from '@/src/lib/ai/mock-provider';
+import { layout, palette, radius, shadows, spacing } from '@/src/constants/design';
+import { useCameraNavStore } from '@/src/features/meals/camera-nav';
+import { detectMealFromPhoto } from '@/src/features/meals/scan-detection';
+import { useMealScanDraft } from '@/src/features/meals/scan-draft';
+import { getScreenTopPadding } from '@/src/lib/layout-insets';
 
-export default function LogScreen() {
-  const addMealLog = useBioTwinStore((s) => s.addMealLog);
-  const [photoResult, setPhotoResult] = useState<string[] | null>(null);
-  const [voiceText, setVoiceText] = useState('');
-  const [voiceResult, setVoiceResult] = useState<{ items: string[]; symptom?: string } | null>(null);
-  const [cravingText, setCravingText] = useState('');
-  const [cravingResult, setCravingResult] = useState<ReturnType<typeof translateCraving> | null>(null);
+type ScanMode = 'food' | 'label';
 
-  const handlePhotoLog = async () => {
-    const result = await mockAIProvider.analyzePhoto('');
-    setPhotoResult(result.items);
-  };
+function scanErrorMessage(error: unknown, scanMode: ScanMode): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'SCAN_SERVICE_UNAVAILABLE' || /gemini|api key|convex|configured/i.test(message)) {
+    return copy.logging.scanUnavailableBody;
+  }
+  return scanMode === 'label' ? copy.logging.labelScanFailedBody : copy.logging.scanFailedBody;
+}
 
-  const handleVoiceLog = async () => {
-    if (!voiceText.trim()) return;
-    const result = await mockAIProvider.transcribeVoice(voiceText);
-    setVoiceResult(result);
-  };
-
-  const handleConfirmLog = async (items: string[], source: 'photo' | 'voice', symptomNotes?: string) => {
-    await addMealLog({
-      source,
-      inferredItems: items,
-      symptomNotes,
-      loggedAt: new Date().toISOString(),
+function waitForPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => resolve());
     });
-    setPhotoResult(null);
-    setVoiceResult(null);
-    setVoiceText('');
-  };
+  });
+}
 
-  const handleCraving = () => {
-    if (!cravingText.trim()) return;
-    setCravingResult(translateCraving(cravingText));
-  };
+function ScanFrameOverlay({ hidden }: { hidden?: boolean }) {
+  if (hidden) return null;
 
   return (
-    <Screen>
-      <ThemedText variant="hero" style={styles.title}>
-        Log without tracking
-      </ThemedText>
-      <ThemedText variant="body" muted>
-        {copy.logging.retroactive}
-      </ThemedText>
-
-      <Card style={styles.section}>
-        <ThemedText variant="subtitle">Photo-first</ThemedText>
-        <ThemedText variant="bodySmall" muted>
-          {copy.logging.photoPrompt}
-        </ThemedText>
-        <View style={styles.comparison}>
-          <View style={styles.before}>
-            <ThemedText variant="caption" muted>
-              Typical app asks
-            </ThemedText>
-            <ThemedText variant="bodySmall">Enter calories, protein, carbs, fat…</ThemedText>
-          </View>
-          <View style={styles.after}>
-            <ThemedText variant="caption" style={styles.afterLabel}>
-              Nourish asks
-            </ThemedText>
-            <ThemedText variant="bodySmall">Snap a photo — confirm or nudge</ThemedText>
-          </View>
-        </View>
-        <Button title="Snap meal (mock)" variant="secondary" onPress={handlePhotoLog} />
-        {photoResult && (
-          <View style={styles.result}>
-            <ThemedText variant="body">Looks like: {photoResult.join(', ')}</ThemedText>
-            <Button title="Confirm" onPress={() => handleConfirmLog(photoResult, 'photo')} />
-          </View>
-        )}
-      </Card>
-
-      <Card style={styles.section}>
-        <ThemedText variant="subtitle">Voice-first</ThemedText>
-        <ThemedText variant="bodySmall" muted>
-          {copy.logging.voicePrompt}
-        </ThemedText>
-        <ThemedText variant="caption" muted style={styles.example}>
-          e.g. {copy.logging.voiceExample}
-        </ThemedText>
-        <TextInput
-          style={styles.input}
-          placeholder="Say it in your own words..."
-          placeholderTextColor={colors.textLight}
-          value={voiceText}
-          onChangeText={setVoiceText}
-          multiline
-        />
-        <Button title="Process (mock)" variant="secondary" onPress={handleVoiceLog} />
-        {voiceResult && (
-          <View style={styles.result}>
-            <ThemedText variant="body">Heard: {voiceResult.items.join(', ')}</ThemedText>
-            {voiceResult.symptom && (
-              <ThemedText variant="bodySmall" muted>
-                Symptom noted: {voiceResult.symptom}
-              </ThemedText>
-            )}
-            <Button
-              title="Confirm"
-              onPress={() => handleConfirmLog(voiceResult.items, 'voice', voiceResult.symptom)}
-            />
-          </View>
-        )}
-      </Card>
-
-      <Card style={styles.section}>
-        <ThemedText variant="subtitle">Craving translator</ThemedText>
-        <TextInput
-          style={styles.input}
-          placeholder='e.g. "Something salty and crunchy"'
-          placeholderTextColor={colors.textLight}
-          value={cravingText}
-          onChangeText={setCravingText}
-        />
-        <Button title="Translate craving" variant="secondary" onPress={handleCraving} />
-        {cravingResult && (
-          <View style={styles.result}>
-            <ThemedText variant="bodySmall" muted>
-              Likely driver: {cravingResult.likelyDriver}
-            </ThemedText>
-            <ThemedText variant="body">Try instead:</ThemedText>
-            {cravingResult.alternatives.map((alt) => (
-              <ThemedText key={alt} variant="bodySmall">
-                · {alt}
-              </ThemedText>
-            ))}
-          </View>
-        )}
-      </Card>
-    </Screen>
+    <View style={styles.frameOverlay} pointerEvents="none">
+      <View style={styles.gridLineH1} />
+      <View style={styles.gridLineH2} />
+      <View style={styles.gridLineV1} />
+      <View style={styles.gridLineV2} />
+      <View style={styles.scanFrame}>
+        <View style={[styles.frameCorner, styles.frameCornerTL]} />
+        <View style={[styles.frameCorner, styles.frameCornerTR]} />
+        <View style={[styles.frameCorner, styles.frameCornerBL]} />
+        <View style={[styles.frameCorner, styles.frameCornerBR]} />
+      </View>
+    </View>
   );
 }
 
+function ScanModePicker({
+  mode,
+  onChange,
+  disabled,
+}: {
+  mode: ScanMode;
+  onChange: (mode: ScanMode) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <View style={styles.modeRow}>
+      <Pressable
+        onPress={() => onChange('food')}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityState={{ selected: mode === 'food' }}
+        accessibilityLabel={copy.logging.scanFoodMode}
+      >
+        <ThemedText variant="bodySmall" style={[styles.modeLabel, mode === 'food' && styles.modeLabelActive]}>
+          {copy.logging.scanFoodMode}
+        </ThemedText>
+      </Pressable>
+      <Pressable
+        onPress={() => onChange('label')}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityState={{ selected: mode === 'label' }}
+        accessibilityLabel={copy.logging.scanFoodLabelMode}
+      >
+        <ThemedText variant="bodySmall" style={[styles.modeLabel, mode === 'label' && styles.modeLabelActive]}>
+          {copy.logging.scanFoodLabelMode}
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function MealScanScreen() {
+  const insets = useSafeAreaInsets();
+  const cameraRef = useRef<CameraView>(null);
+  const [permission, requestPermission] = useCameraPermissions();
+  const setDraft = useMealScanDraft((s) => s.setDraft);
+  const consumeReturnTab = useCameraNavStore((s) => s.consumeReturnTab);
+  const storedScanMode = useCameraNavStore((s) => s.scanMode);
+  const setStoredScanMode = useCameraNavStore((s) => s.setScanMode);
+  const [scanMode, setScanMode] = useState<ScanMode>(storedScanMode);
+  const [scanning, setScanning] = useState(false);
+  const [scanSource, setScanSource] = useState<'camera' | 'gallery'>('camera');
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const topPad = getScreenTopPadding(insets.top);
+  const bottomPad = insets.bottom + layout.bottomInsetExtra + spacing.md;
+  const scanningLabel =
+    scanMode === 'label'
+      ? scanSource === 'gallery'
+        ? copy.logging.labelScanningInProgress
+        : copy.logging.labelHoldStill
+      : scanSource === 'gallery'
+        ? copy.logging.scanningInProgress
+        : copy.logging.holdStill;
+
+  useEffect(() => {
+    setScanMode(storedScanMode);
+  }, [storedScanMode]);
+
+  const handleScanModeChange = (mode: ScanMode) => {
+    setScanMode(mode);
+    setStoredScanMode(mode);
+  };
+
+  useEffect(() => {
+    if (permission && !permission.granted && permission.canAskAgain) {
+      void requestPermission();
+    }
+  }, [permission, requestPermission]);
+
+  const runDetection = async (imageUri: string, source: 'camera' | 'gallery') => {
+    setScanSource(source);
+    setPreviewUri(imageUri);
+    setScanning(true);
+    setError(null);
+    await waitForPaint();
+    try {
+      const result = await detectMealFromPhoto(imageUri, scanMode);
+      setDraft(result);
+      router.push('/meal-scan-result');
+    } catch (err) {
+      setError(scanErrorMessage(err, scanMode));
+    } finally {
+      setScanning(false);
+      setPreviewUri(null);
+    }
+  };
+
+  const handleCapture = async () => {
+    if (scanning) return;
+
+    if (!permission?.granted) {
+      setError(null);
+      const result = await requestPermission();
+      if (!result.granted) {
+        setError(copy.logging.permissionBody);
+      }
+      return;
+    }
+
+    setScanSource('camera');
+    setScanning(true);
+    setError(null);
+    await waitForPaint();
+    try {
+      const photo = await cameraRef.current?.takePictureAsync({
+        quality: 0.7,
+        shutterSound: false,
+      });
+      if (!photo?.uri) {
+        setError(copy.logging.scanFailedBody);
+        return;
+      }
+      setPreviewUri(photo.uri);
+      await waitForPaint();
+      const result = await detectMealFromPhoto(photo.uri, scanMode);
+      setDraft(result);
+      router.push('/meal-scan-result');
+    } catch (err) {
+      setError(scanErrorMessage(err, scanMode));
+    } finally {
+      setScanning(false);
+      setPreviewUri(null);
+    }
+  };
+
+  const handlePickFromLibrary = async () => {
+    if (scanning) return;
+    setError(null);
+    const library = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!library.granted) return;
+
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+    });
+    if (picked.canceled || !picked.assets[0]?.uri) return;
+    await runDetection(picked.assets[0].uri, 'gallery');
+  };
+
+  const handleBack = () => {
+    const tab = consumeReturnTab();
+    if (tab === 'index') {
+      router.replace('/(tabs)');
+      return;
+    }
+    if (tab === 'meals') {
+      router.replace('/(tabs)/meals');
+      return;
+    }
+    if (tab === 'ask') {
+      router.replace('/(tabs)/ask');
+      return;
+    }
+    router.replace('/(tabs)/profile');
+  };
+
+  const backButton = (
+    <Pressable
+      onPress={handleBack}
+      style={styles.backButton}
+      accessibilityRole="button"
+      accessibilityLabel="Go back"
+      disabled={scanning}
+    >
+      <BackChevronIcon size={30} color="#FFFFFF" />
+    </Pressable>
+  );
+
+  const galleryIconButton = (
+    <Pressable
+      onPress={handlePickFromLibrary}
+      style={styles.galleryIconButton}
+      accessibilityRole="button"
+      accessibilityLabel={copy.logging.galleryFallback}
+      disabled={scanning}
+    >
+      <GalleryPhotoIcon size={28} color="#FFFFFF" />
+    </Pressable>
+  );
+
+  if (!permission) {
+    return <View style={styles.loading} />;
+  }
+
+  const bottomControls = (
+    <View style={[styles.bottomChrome, { paddingBottom: bottomPad }]}>
+      {error ? (
+        <View style={styles.errorPill}>
+          <ThemedText variant="bodySmall" style={styles.errorText}>
+            {error}
+          </ThemedText>
+        </View>
+      ) : null}
+
+      <ScanModePicker mode={scanMode} onChange={handleScanModeChange} disabled={scanning} />
+
+      <View style={styles.shutterRow}>
+        <View style={styles.sideAction} />
+
+        <Pressable
+          onPress={handleCapture}
+          style={({ pressed }) => [
+            styles.shutterOuter,
+            !permission.granted && styles.shutterNeedsPermission,
+            pressed && styles.shutterPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={scanMode === 'label' ? copy.logging.scanFoodLabelMode : copy.logging.scanFoodMode}
+          disabled={scanning}
+        >
+          <ScanButtonIcon size={40} />
+        </Pressable>
+
+        {galleryIconButton}
+      </View>
+    </View>
+  );
+
+  const cameraChrome = (
+    <View style={[styles.overlay, { paddingTop: topPad }]} pointerEvents="box-none">
+      <View style={styles.topBar}>{backButton}</View>
+      <ScanFrameOverlay hidden={scanning} />
+      {bottomControls}
+    </View>
+  );
+
+  const scanningOverlay = scanning ? (
+    <View style={styles.scanningLayer} pointerEvents="none">
+      {previewUri ? (
+        <Image source={{ uri: previewUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : null}
+      <MealScanningIndicator label={scanningLabel} />
+    </View>
+  ) : null;
+
+  if (!permission.granted) {
+    return (
+      <View style={styles.root}>
+        {cameraChrome}
+        {scanningOverlay}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" mode="picture" />
+      {cameraChrome}
+      {scanningOverlay}
+    </View>
+  );
+}
+
+const FRAME_WIDTH = 300;
+const FRAME_CORNER_ARM = 32;
+const FRAME_CORNER_STROKE = 3.5;
+const FRAME_CORNER_RADIUS = 18;
+
 const styles = StyleSheet.create({
-  title: {
-    marginBottom: spacing.sm,
+  root: {
+    flex: 1,
+    backgroundColor: '#000',
   },
-  section: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
+  loading: {
+    flex: 1,
+    backgroundColor: '#000',
   },
-  comparison: {
+  scanningLayer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 20,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'space-between',
+  },
+  topBar: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    alignItems: 'flex-start',
+    zIndex: 10,
+  },
+  backButton: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  frameOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridLineH1: {
+    position: 'absolute',
+    top: '33.33%',
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  gridLineH2: {
+    position: 'absolute',
+    top: '66.66%',
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  gridLineV1: {
+    position: 'absolute',
+    left: '33.33%',
+    top: 0,
+    bottom: 0,
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  gridLineV2: {
+    position: 'absolute',
+    left: '66.66%',
+    top: 0,
+    bottom: 0,
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  scanFrame: {
+    width: '72%',
+    maxWidth: FRAME_WIDTH,
+    aspectRatio: 4 / 5,
+    position: 'relative',
+  },
+  frameCorner: {
+    position: 'absolute',
+    width: FRAME_CORNER_ARM,
+    height: FRAME_CORNER_ARM,
+    borderColor: '#FFFFFF',
+  },
+  frameCornerTL: {
+    top: 0,
+    left: 0,
+    borderTopWidth: FRAME_CORNER_STROKE,
+    borderLeftWidth: FRAME_CORNER_STROKE,
+    borderTopLeftRadius: FRAME_CORNER_RADIUS,
+  },
+  frameCornerTR: {
+    top: 0,
+    right: 0,
+    borderTopWidth: FRAME_CORNER_STROKE,
+    borderRightWidth: FRAME_CORNER_STROKE,
+    borderTopRightRadius: FRAME_CORNER_RADIUS,
+  },
+  frameCornerBL: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: FRAME_CORNER_STROKE,
+    borderLeftWidth: FRAME_CORNER_STROKE,
+    borderBottomLeftRadius: FRAME_CORNER_RADIUS,
+  },
+  frameCornerBR: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: FRAME_CORNER_STROKE,
+    borderRightWidth: FRAME_CORNER_STROKE,
+    borderBottomRightRadius: FRAME_CORNER_RADIUS,
+  },
+  bottomChrome: {
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    zIndex: 10,
+  },
+  modeRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
-    marginVertical: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.lg,
   },
-  before: {
-    flex: 1,
-    padding: spacing.sm,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.sm,
-    opacity: 0.7,
-  },
-  after: {
-    flex: 1,
-    padding: spacing.sm,
-    backgroundColor: colors.accentLight,
-    borderRadius: radius.sm,
-  },
-  afterLabel: {
-    color: colors.accentDark,
+  modeLabel: {
+    color: 'rgba(255,255,255,0.55)',
     fontWeight: '500',
+    letterSpacing: -0.1,
   },
-  example: {
-    fontStyle: 'italic',
+  modeLabelActive: {
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
-  input: {
+  errorPill: {
+    maxWidth: 320,
+    backgroundColor: 'rgba(139, 69, 69, 0.88)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+  },
+  errorText: {
+    color: palette.cream,
+    textAlign: 'center',
+  },
+  shutterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: 300,
+  },
+  sideAction: {
+    width: 52,
+    height: 52,
+  },
+  galleryIconButton: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    padding: spacing.sm + 4,
-    fontSize: 16,
-    fontFamily: fonts.body,
-    color: colors.text,
-    backgroundColor: colors.background,
-    minHeight: 80,
-    textAlignVertical: 'top',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
-  result: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+  shutterOuter: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.float,
+  },
+  shutterPressed: {
+    opacity: 0.9,
+    transform: [{ scale: 0.96 }],
+  },
+  shutterNeedsPermission: {
+    opacity: 0.92,
   },
 });

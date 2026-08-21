@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -17,6 +16,7 @@ import { OnboardingHeader } from '@/src/components/onboarding/OnboardingHeader';
 import { OnboardingStep } from '@/src/components/onboarding/OnboardingStep';
 import { onboardingFieldStyles } from '@/src/components/onboarding/onboarding-styles';
 import { Screen } from '@/src/components/layout/Screen';
+import { AppModal } from '@/src/components/ui/AppModal';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
 import { SoftAlert } from '@/src/components/ui/SoftAlert';
@@ -643,7 +643,7 @@ export default function ScanDocumentsScreen() {
         )}
       </View>
 
-      <Modal
+      <AppModal
         visible={photoSourceOpen}
         transparent
         animationType="fade"
@@ -679,7 +679,7 @@ export default function ScanDocumentsScreen() {
             </Pressable>
           </Pressable>
         </Pressable>
-      </Modal>
+      </AppModal>
     </Screen>
   );
 }

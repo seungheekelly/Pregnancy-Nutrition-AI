@@ -9,7 +9,7 @@ interface OnboardingStepProps {
 
 export function OnboardingStep({ step }: OnboardingStepProps) {
   return (
-    <ThemedText variant="caption" muted style={styles.step}>
+    <ThemedText variant="labelCaps" muted style={styles.step}>
       Step {step} of {copy.onboarding.totalSteps}
     </ThemedText>
   );
@@ -17,8 +17,6 @@ export function OnboardingStep({ step }: OnboardingStepProps) {
 
 const styles = StyleSheet.create({
   step: {
-    textTransform: 'uppercase',
     letterSpacing: 1.2,
-    fontWeight: '500',
   },
 });

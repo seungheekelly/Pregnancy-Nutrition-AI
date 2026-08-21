@@ -3,15 +3,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { Button } from '@/src/components/ui/Button';
+import { DisplayNumber } from '@/src/components/ui/DisplayNumber';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, radius, spacing } from '@/src/constants/design';
 import { useOnboardingStore } from '@/src/features/onboarding/store';
 import type { Trimester } from '@/src/types';
 
 const TRIMESTERS: { value: Trimester; label: string; weeks: string }[] = [
-  { value: 1, label: 'First trimester', weeks: 'Weeks 1–13' },
-  { value: 2, label: 'Second trimester', weeks: 'Weeks 14–27' },
-  { value: 3, label: 'Third trimester', weeks: 'Weeks 28–40' },
+  { value: 1, label: 'First trimester', weeks: 'Weeks 1 to 13' },
+  { value: 2, label: 'Second trimester', weeks: 'Weeks 14 to 27' },
+  { value: 3, label: 'Third trimester', weeks: 'Weeks 28 to 40' },
 ];
 
 const WEEK_OPTIONS = [6, 8, 10, 12, 16, 20, 24, 28, 32, 36];
@@ -55,9 +56,11 @@ export default function TrimesterScreen() {
               onPress={() => setTrimester(draft.trimester, week)}
               style={[styles.weekChip, draft.weekOfPregnancy === week && styles.weekChipSelected]}
             >
-              <ThemedText variant="bodySmall" style={draft.weekOfPregnancy === week && styles.weekChipTextSelected}>
-                {week}
-              </ThemedText>
+              <DisplayNumber
+                value={week}
+                variant="md"
+                color={draft.weekOfPregnancy === week ? '#FFFFFF' : colors.text}
+              />
             </Pressable>
           ))}
         </View>
@@ -114,10 +117,6 @@ const styles = StyleSheet.create({
   weekChipSelected: {
     borderColor: colors.accent,
     backgroundColor: colors.accent,
-  },
-  weekChipTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '500',
   },
   actions: {
     marginTop: 'auto',

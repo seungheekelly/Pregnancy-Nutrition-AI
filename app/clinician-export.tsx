@@ -34,7 +34,7 @@ export default function ClinicianExportScreen() {
   return (
     <Screen>
       <ThemedText variant="body" muted style={styles.intro}>
-        One-tap summary you control and bring to your appointment — not sent to any provider automatically.
+        One-tap summary you control and bring to your appointment. Not sent to any provider automatically.
       </ThemedText>
 
       <Card style={styles.preview}>

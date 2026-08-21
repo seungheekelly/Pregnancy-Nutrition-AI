@@ -31,7 +31,7 @@ export default function ChartTranslateScreen() {
       <Card style={styles.upload}>
         <ThemedText variant="subtitle">Upload lab results</ThemedText>
         <ThemedText variant="bodySmall" muted>
-          Camera and OCR integration coming soon — tap below for a mock translation.
+          Camera and OCR integration coming soon. Tap below for a mock translation.
         </ThemedText>
         <Button title={loading ? 'Processing...' : 'Upload photo (mock)'} variant="secondary" onPress={handleUpload} />
       </Card>

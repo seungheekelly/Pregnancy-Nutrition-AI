@@ -333,7 +333,7 @@ export default function ReviewProfileScreen() {
                 </ThemedText>
               )}
               <ThemedText variant="caption" muted>
-                {essentialsFilled} of 6 essential sections ready — confirm or edit below, then add anything missing.
+                {essentialsFilled} of 6 essential sections ready. Confirm or edit below, then add anything missing.
               </ThemedText>
             </Card>
           )}
@@ -526,7 +526,7 @@ export default function ReviewProfileScreen() {
                 {draft.prescriptions.map((rx) => (
                   <ReviewListRow
                     key={rx.id}
-                    label={`${rx.name}${rx.dosage ? ` — ${rx.dosage}` : ''}`}
+                    label={`${rx.name}${rx.dosage ? `, ${rx.dosage}` : ''}`}
                     onEdit={() => startEditMedication(rx.id, rx.name)}
                     onRemove={() => confirmDelete(() => removePrescription(rx.id))}
                   />
@@ -599,7 +599,7 @@ export default function ReviewProfileScreen() {
             ) : (
               <View style={styles.emptyBlock}>
                 <ThemedText variant="bodySmall" muted>
-                  Not found in your documents — please select one.
+                  Not found in your documents. Please select one.
                 </ThemedText>
                 <View style={styles.optionRow}>
                   {PREGNANCY_TYPE_OPTIONS.map((opt) => (
@@ -621,7 +621,7 @@ export default function ReviewProfileScreen() {
           <Card style={styles.section}>
             <SectionLabel title="Dietary preference" tier="improves-accuracy" />
             <ThemedText variant="bodySmall" muted>
-              Select anything that applies — this is not read from your documents.
+              Select anything that applies. This is not read from your documents.
             </ThemedText>
             <View style={styles.chipGrid}>
               {DIETARY_PREFERENCES.map((preference) => {
@@ -656,7 +656,7 @@ export default function ReviewProfileScreen() {
               </View>
             ) : (
               <ThemedText variant="bodySmall" muted>
-                None added yet — tap add more below or skip for now.
+                None added yet. Tap add more below or skip for now.
               </ThemedText>
             )}
             {showLabAdd ? (

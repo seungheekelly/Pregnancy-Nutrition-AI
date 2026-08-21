@@ -37,6 +37,20 @@ export async function isConvexGeminiConfigured(): Promise<boolean> {
   }
 }
 
+export async function isConvexUsdaFdcConfigured(): Promise<boolean> {
+  if (!isConvexConfigured()) return false;
+  const convex = getConvexClient();
+  if (!convex) return false;
+
+  try {
+    const { api } = await import('@/convex/_generated/api');
+    return await convex.query(api.scanning.isUsdaFdcConfigured, {});
+  } catch (error) {
+    console.error('[convex] isUsdaFdcConfigured failed:', error);
+    return false;
+  }
+}
+
 export async function pingConvex(): Promise<boolean> {
   if (!isConvexConfigured()) return false;
   const convex = getConvexClient();

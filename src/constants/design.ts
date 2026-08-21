@@ -1,6 +1,9 @@
 export const fonts = {
   logo: 'AkayaKanadaka',
-  body: 'KoHo_400Regular',
+  body: 'Lato_400Regular',
+  bodyBold: 'Lato_700Bold',
+  /** Standalone numbers & subheaders */
+  display: 'Huninn_400Regular',
 } as const;
 
 /** Core brand palette — earthy, calm, nurturing */
@@ -41,6 +44,13 @@ export const colors = {
   errorSurface: '#FCF0F0',
   errorBorder: '#E8C4C4',
   errorText: '#8B4545',
+  heart: '#E2342A',
+  plus: palette.espresso,
+  /** Bottom tab bar */
+  tabBar: '#FFFFFF',
+  tabActive: '#E8883A',
+  tabInactive: '#C5C0BA',
+  tabScan: '#1A1A1A',
 } as const;
 
 export const gradients = {
@@ -99,12 +109,26 @@ export const radius = {
 } as const;
 
 export const typography = {
-  hero: { fontSize: 30, fontWeight: '600' as const, lineHeight: 38, letterSpacing: -0.6, fontFamily: fonts.body },
-  title: { fontSize: 22, fontWeight: '600' as const, lineHeight: 28, letterSpacing: -0.3, fontFamily: fonts.body },
-  subtitle: { fontSize: 18, fontWeight: '500' as const, lineHeight: 26, fontFamily: fonts.body },
+  hero: { fontSize: 30, fontWeight: '700' as const, lineHeight: 38, letterSpacing: -0.6, fontFamily: fonts.bodyBold },
+  title: { fontSize: 22, fontWeight: '700' as const, lineHeight: 28, letterSpacing: -0.3, fontFamily: fonts.bodyBold },
+  subtitle: { fontSize: 18, fontWeight: '400' as const, lineHeight: 26, fontFamily: fonts.display },
+  display: { fontSize: 36, fontWeight: '400' as const, lineHeight: 40, letterSpacing: -0.8, fontFamily: fonts.display },
+  displayMd: { fontSize: 24, fontWeight: '400' as const, lineHeight: 28, letterSpacing: -0.4, fontFamily: fonts.display },
+  displaySm: { fontSize: 15, fontWeight: '400' as const, lineHeight: 18, letterSpacing: -0.2, fontFamily: fonts.display },
   body: { fontSize: 16, fontWeight: '400' as const, lineHeight: 24, fontFamily: fonts.body },
   bodySmall: { fontSize: 14, fontWeight: '400' as const, lineHeight: 21, fontFamily: fonts.body },
   caption: { fontSize: 12, fontWeight: '400' as const, lineHeight: 16, fontFamily: fonts.body },
+  /** Pills, badges, and chip labels */
+  label: { fontSize: 12, fontWeight: '400' as const, lineHeight: 16, letterSpacing: 0.2, fontFamily: fonts.display },
+  labelMd: { fontSize: 14, fontWeight: '400' as const, lineHeight: 18, letterSpacing: 0.1, fontFamily: fonts.display },
+  labelCaps: {
+    fontSize: 12,
+    fontWeight: '400' as const,
+    lineHeight: 16,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase' as const,
+    fontFamily: fonts.display,
+  },
 } as const;
 
 export const motion = {
@@ -123,7 +147,7 @@ export const layout = {
   /** Extra padding beyond OS safe area at the bottom (home indicator) */
   bottomInsetExtra: 10,
   /** Lift the floating tab bar slightly above the bottom safe area */
-  tabBarLift: 8,
-  /** Scroll/content clearance so items aren't hidden under the floating tab bar */
-  floatingTabBarClearance: 72,
+  tabBarLift: 12,
+  /** Scroll/content clearance so items aren't hidden under the docked tab bar */
+  floatingTabBarClearance: 80,
 } as const;

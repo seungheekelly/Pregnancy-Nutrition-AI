@@ -2,7 +2,7 @@ import { StyleSheet, Text, type TextProps } from 'react-native';
 import { colors, typography } from '@/src/constants/design';
 
 interface ThemedTextProps extends TextProps {
-  variant?: 'hero' | 'title' | 'subtitle' | 'body' | 'bodySmall' | 'caption';
+  variant?: 'hero' | 'title' | 'subtitle' | 'body' | 'bodySmall' | 'caption' | 'label' | 'labelMd' | 'labelCaps';
   muted?: boolean;
 }
 
