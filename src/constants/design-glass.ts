@@ -1,72 +1,79 @@
 import { fonts, radius, spacing, typography } from '@/src/constants/design';
 
-/** Luminous glass language — light as material, not flat fills. */
+/**
+ * Style-guide palette — petal, rose, bloom, ink.
+ * #FFE9F0  #E94B69  #F8B2D8  #2F2F2F
+ */
 export const glassPalette = {
-  dawn: '#FFF7F1',
-  peach: '#FFD4B8',
-  apricot: '#F6B48A',
-  amber: '#F08A4B',
-  gold: '#E8883A',
-  coral: '#E07A6A',
-  blush: '#F4C4CC',
-  rose: '#E8A8B8',
-  foam: '#E4F3F7',
-  sky: '#D9EEF8',
-  skyDeep: '#BFDFF2',
-  aqua: '#6EBFD4',
-  tide: '#1F7A96',
-  deep: '#0C3344',
-  ocean: '#143C52',
-  ink: '#3A2C26',
-  inkSoft: 'rgba(58, 44, 38, 0.72)',
-  mist: 'rgba(255, 247, 241, 0.88)',
+  petal: '#FFE9F0',
+  rose: '#E94B69',
+  bloom: '#F8B2D8',
+  ink: '#2F2F2F',
+  inkSoft: 'rgba(47, 47, 47, 0.72)',
   white: '#FFFFFF',
+  dawn: '#FFE9F0',
+  peach: '#F8B2D8',
+  apricot: '#F8B2D8',
+  amber: '#E94B69',
+  gold: '#E94B69',
+  coral: '#E94B69',
+  blush: '#F8B2D8',
+  foam: '#FFE9F0',
+  sky: '#FFE9F0',
+  skyDeep: '#F8B2D8',
+  aqua: '#F8B2D8',
+  tide: '#E94B69',
+  deep: '#2F2F2F',
+  ocean: '#2F2F2F',
+  mist: 'rgba(255, 233, 240, 0.88)',
 } as const;
 
 export const glassFills = {
-  light: 'rgba(255, 255, 255, 0.34)',
-  frost: 'rgba(255, 255, 255, 0.18)',
-  tinted: 'rgba(255, 214, 196, 0.28)',
-  dark: 'rgba(10, 32, 46, 0.28)',
+  light: 'rgba(255, 233, 240, 0.42)',
+  frost: 'rgba(255, 255, 255, 0.22)',
+  tinted: 'rgba(248, 178, 216, 0.38)',
+  dark: 'rgba(47, 47, 47, 0.42)',
 } as const;
 
 export const glassBorders = {
-  light: 'rgba(255, 255, 255, 0.62)',
-  frost: 'rgba(255, 255, 255, 0.38)',
-  tinted: 'rgba(255, 236, 224, 0.5)',
-  dark: 'rgba(255, 255, 255, 0.28)',
+  light: 'rgba(255, 233, 240, 0.72)',
+  frost: 'rgba(255, 255, 255, 0.42)',
+  tinted: 'rgba(248, 178, 216, 0.55)',
+  dark: 'rgba(255, 233, 240, 0.28)',
 } as const;
 
 export const glassSheen = {
-  light: ['rgba(255, 255, 255, 0.42)', 'rgba(255, 255, 255, 0.04)', 'transparent'] as const,
-  dark: ['rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.04)', 'transparent'] as const,
+  light: ['rgba(255, 233, 240, 0.55)', 'rgba(248, 178, 216, 0.08)', 'transparent'] as const,
+  dark: ['rgba(248, 178, 216, 0.22)', 'rgba(255, 255, 255, 0.04)', 'transparent'] as const,
 };
 
-/** Yellow (top-left) → blush → reddish orange (bottom-right). */
+/** Rose → bloom, or rose → bloom → petal. Ink stays on type and CTAs. */
 export const sunriseDiagonal = {
-  colors: ['#FFF6C2', '#FFE89A', '#FFD070', '#FFB89A', '#FF9A88', '#FF8248', '#FF6B36', '#F25C28'] as const,
-  locations: [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.84, 1] as const,
-  css: 'linear-gradient(135deg, #FFF6C2 0%, #FFE89A 14%, #FFD070 28%, #FFB89A 42%, #FF9A88 56%, #FF8248 70%, #FF6B36 84%, #F25C28 100%)',
+  colors: ['#E94B69', '#F8B2D8', '#FFE9F0'] as const,
+  locations: [0, 0.5, 1] as const,
+  css: 'linear-gradient(135deg, #E94B69 0%, #F8B2D8 50%, #FFE9F0 100%)',
 } as const;
 
 export const glassGradients = {
-  sunrise: sunriseDiagonal.colors,
-  bloom: ['#FFF5F8', '#F6D0D8', '#E8A8B8'] as const,
-  dusk: ['#F6B48A', '#E07A6A', '#C45C4A'] as const,
-  tide: ['#0C3344', '#1F7A96', '#6EBFD4'] as const,
-  goldOrb: ['#FFE7C8', '#F08A4B', '#E07A6A'] as const,
+  roseBloom: ['#E94B69', '#F8B2D8'] as const,
+  roseBloomPetal: ['#E94B69', '#F8B2D8', '#FFE9F0'] as const,
+  sunrise: ['#E94B69', '#F8B2D8', '#FFE9F0'] as const,
+  bloom: ['#E94B69', '#F8B2D8'] as const,
+  dusk: ['#E94B69', '#F8B2D8', '#FFE9F0'] as const,
+  tide: ['#E94B69', '#F8B2D8'] as const,
+  goldOrb: ['#E94B69', '#F8B2D8', '#FFE9F0'] as const,
 } as const;
 
 export const glassShadows = {
   panel: {
-    shadowColor: 'rgba(80, 42, 24, 0.28)',
+    shadowColor: 'rgba(233, 75, 105, 0.28)',
     shadowOffset: { width: 0, height: 18 },
     shadowOpacity: 1,
     shadowRadius: 36,
     elevation: 10,
   },
   float: {
-    shadowColor: 'rgba(20, 40, 56, 0.32)',
+    shadowColor: 'rgba(47, 47, 47, 0.36)',
     shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 1,
     shadowRadius: 28,

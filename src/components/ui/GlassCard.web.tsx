@@ -33,10 +33,13 @@ function installLiquidGlassOnce() {
       'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
     svg.innerHTML = `
       <defs>
-        <filter id="${FILTER_ID}" x="-20%" y="-20%" width="140%" height="140%" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="0.008 0.008" numOctaves="2" seed="4" result="noise" />
-          <feGaussianBlur in="noise" stdDeviation="2" result="blurred" />
-          <feDisplacementMap in="SourceGraphic" in2="blurred" scale="36" xChannelSelector="R" yChannelSelector="G" />
+        <filter id="${FILTER_ID}" x="-25%" y="-25%" width="150%" height="150%" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="0.6" result="sharp" />
+          <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="frost" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.004" numOctaves="2" seed="7" result="noise" />
+          <feGaussianBlur in="noise" stdDeviation="3.5" result="warp" />
+          <feDisplacementMap in="sharp" in2="warp" scale="42" xChannelSelector="R" yChannelSelector="G" result="bent" />
+          <feColorMatrix in="bent" type="matrix" values="1.08 0 0 0 0  0 1.02 0 0 0  0 0 1.12 0 0.04  0 0 0 1 0" result="chroma" />
         </filter>
       </defs>
     `;
@@ -83,14 +86,21 @@ export function GlassCard({
   }, []);
 
   const extra = StyleSheet.flatten(style) ?? {};
+  const position = extra.position ?? 'relative';
 
   return (
     <div
       className="glass-card-liquid"
       style={{
-        position: 'relative',
+        position,
+        left: extra.left,
+        right: extra.right,
+        top: extra.top,
+        bottom: extra.bottom,
+        width: extra.width,
+        height: extra.height,
         overflow: 'hidden',
-        minHeight: extra.minHeight ?? 120,
+        minHeight: extra.minHeight ?? (extra.height == null ? 120 : undefined),
         borderRadius: extra.borderRadius ?? cornerRadius,
         backgroundColor: 'rgba(255, 255, 255, 0.1)',
         border: '1px solid rgba(255, 255, 255, 0.55)',

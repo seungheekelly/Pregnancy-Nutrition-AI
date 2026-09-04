@@ -1,52 +1,89 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useCallback, useLayoutEffect, useRef } from 'react';
+import { Platform, StyleSheet, View, type View as RNView } from 'react-native';
 
+import { glassTestCity } from '@/src/assets/images';
+import { SkiaWash } from '@/src/components/ui/SkiaWash';
 import { SunriseWash } from '@/src/components/ui/SunriseWash';
+import { useGlassBackdropSpace } from '@/src/components/ui/glass-card/backdrop-space';
 import { glassPalette } from '@/src/constants/design-glass';
 
-type AmbientVariant = 'dawn' | 'tide';
+type AmbientVariant = 'dawn' | 'tide' | 'city';
 
 interface AmbientBackdropProps {
   variant?: AmbientVariant;
+  /** Measure this layer so liquid glass samples the same space. */
+  sampleSource?: boolean;
 }
 
 const webTide =
   Platform.OS === 'web'
     ? ({
-        backgroundColor: glassPalette.deep,
+        backgroundColor: glassPalette.ink,
         backgroundImage: [
-          'radial-gradient(ellipse 80% 60% at 82% 12%, rgba(228, 243, 247, 0.38) 0%, transparent 52%)',
-          'radial-gradient(ellipse 70% 80% at 8% 92%, rgba(8, 28, 40, 0.85) 0%, transparent 58%)',
-          'radial-gradient(ellipse 50% 40% at 48% 48%, rgba(110, 191, 212, 0.35) 0%, transparent 62%)',
-          'linear-gradient(158deg, #0C3344 0%, #143C52 30%, #1F7A96 64%, #6EBFD4 100%)',
+          'radial-gradient(ellipse 80% 60% at 82% 12%, rgba(248, 178, 216, 0.38) 0%, transparent 52%)',
+          'radial-gradient(ellipse 70% 80% at 8% 92%, rgba(47, 47, 47, 0.85) 0%, transparent 58%)',
+          'radial-gradient(ellipse 50% 40% at 48% 48%, rgba(233, 75, 105, 0.35) 0%, transparent 62%)',
+          'linear-gradient(158deg, #2F2F2F 0%, #E94B69 64%, #F8B2D8 100%)',
         ].join(', '),
       } as const)
     : null;
 
-export function AmbientBackdrop({ variant = 'dawn' }: AmbientBackdropProps) {
-  if (variant === 'dawn') {
+export function AmbientBackdrop({ variant = 'dawn', sampleSource = false }: AmbientBackdropProps) {
+  const wrapRef = useRef<RNView>(null);
+  const { setFrame } = useGlassBackdropSpace();
+
+  const measure = useCallback(() => {
+    if (!sampleSource) return;
+    wrapRef.current?.measureInWindow((x, y, width, height) => {
+      if (width < 2 || height < 2) return;
+      setFrame({ x, y, width, height });
+    });
+  }, [sampleSource, setFrame]);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure]);
+
+  if (variant === 'city') {
     return (
-      <View pointerEvents="none" style={styles.root}>
-        <SunriseWash size="background" style={StyleSheet.absoluteFill} />
+      <View
+        ref={wrapRef}
+        collapsable={false}
+        pointerEvents="none"
+        style={styles.root}
+        onLayout={measure}
+      >
+        <Image
+          source={glassTestCity}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          accessibilityIgnoresInvertColors
+        />
       </View>
     );
   }
 
-  if (webTide) {
+  const wash =
+    variant === 'dawn' ? (
+      <SunriseWash size="background" style={StyleSheet.absoluteFill} />
+    ) : Platform.OS !== 'web' ? (
+      <SkiaWash kind="tide" style={StyleSheet.absoluteFill} />
+    ) : null;
+
+  if (variant === 'tide' && Platform.OS === 'web') {
     return <View pointerEvents="none" style={[styles.root, webTide]} />;
   }
 
   return (
-    <View pointerEvents="none" style={styles.root}>
-      <LinearGradient
-        colors={[glassPalette.deep, glassPalette.ocean, glassPalette.tide, glassPalette.aqua]}
-        locations={[0, 0.28, 0.62, 1]}
-        start={{ x: 0.15, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={[styles.orb, styles.tideFoam]} />
-      <View style={[styles.orb, styles.tideDeep]} />
+    <View
+      ref={wrapRef}
+      collapsable={false}
+      pointerEvents="none"
+      style={styles.root}
+      onLayout={measure}
+    >
+      {wash}
     </View>
   );
 }
@@ -55,25 +92,6 @@ const styles = StyleSheet.create({
   root: {
     ...StyleSheet.absoluteFill,
     overflow: 'hidden',
-  },
-  orb: {
-    position: 'absolute',
-    borderRadius: 999,
-  },
-  tideFoam: {
-    width: 300,
-    height: 300,
-    top: -40,
-    right: -70,
-    backgroundColor: glassPalette.foam,
-    opacity: 0.22,
-  },
-  tideDeep: {
-    width: 260,
-    height: 260,
-    bottom: -60,
-    left: -50,
-    backgroundColor: glassPalette.deep,
-    opacity: 0.45,
+    backgroundColor: '#0A0C10',
   },
 });

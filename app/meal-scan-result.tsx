@@ -1,14 +1,14 @@
+import { appReplace } from '@/src/lib/app-router';
+import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle } from 'react-native-svg';
 
 import { BackChevronIcon } from '@/src/components/meals/BackChevronIcon';
 import {
-  isFlaggedIngredient,
-  PregnancySafetyBanner,
+    isFlaggedIngredient,
+    PregnancySafetyBanner,
 } from '@/src/components/meals/PregnancySafetyBanner';
 import { ScanSuccessIcon } from '@/src/components/meals/ScanSuccessIcon';
 import { ScannedPhotoGradients } from '@/src/components/meals/ScannedPhotoGradients';
@@ -17,16 +17,18 @@ import { Button } from '@/src/components/ui/Button';
 import { DisplayNumber } from '@/src/components/ui/DisplayNumber';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, fonts, layout, radius, shadows, spacing, typography } from '@/src/constants/design';
-import { useBioTwinStore } from '@/src/features/bio-twin/store';
+import { colors, fonts, layout, panel, radius, shadows, spacing, typography } from '@/src/constants/design';
+import { MACRO_NUTRIENT_RING_ON_DARK, MACRO_NUTRIENT_RING_TRACK_ON_DARK } from '@/src/features/meals/macro-nutrient-theme';
 import { useCameraNavStore } from '@/src/features/meals/camera-nav';
 import {
-  buildLabelLogInferredItems,
-  scaleMealScanMacros,
+    buildLabelLogInferredItems,
+    scaleMealScanMacros,
 } from '@/src/features/meals/label-serving';
-import { useMealScanDraft } from '@/src/features/meals/scan-draft';
 import { NUTRIENT_DEFINITIONS } from '@/src/features/meals/nutrient-reference';
+import { inferMealSlot } from '@/src/features/meals/day-log';
+import { useMealScanDraft } from '@/src/features/meals/scan-draft';
 import { compressUriForUpload } from '@/src/features/onboarding/image-utils';
+import { useDashboardMealActions, useDashboardProfile } from '@/src/features/support-circle/mode';
 
 /** Tighter top inset — back button sits closer to the status bar on this screen. */
 function getScanResultTopPadding(safeAreaTop: number) {
@@ -46,11 +48,13 @@ function MacroRing({
   value,
   progress,
   color,
+  trackColor,
 }: {
   label: string;
   value: number;
   progress: number;
   color: string;
+  trackColor: string;
 }) {
   const radiusPx = (RING_SIZE - RING_STROKE) / 2;
   const circumference = 2 * Math.PI * radiusPx;
@@ -64,7 +68,7 @@ function MacroRing({
             cx={RING_SIZE / 2}
             cy={RING_SIZE / 2}
             r={radiusPx}
-            stroke="rgba(255,255,255,0.28)"
+            stroke={trackColor}
             strokeWidth={RING_STROKE}
             fill="none"
           />
@@ -105,25 +109,26 @@ function macroProgress(amount: number, dailyTarget: number | null, fallbackTarge
 
 function navigateToReturnTab(tab: 'index' | 'meals' | 'ask' | 'profile') {
   if (tab === 'index') {
-    router.replace('/(tabs)');
+    appReplace('/(tabs)');
     return;
   }
   if (tab === 'meals') {
-    router.replace('/(tabs)/meals');
+    appReplace('/(tabs)/meals');
     return;
   }
   if (tab === 'ask') {
-    router.replace('/(tabs)/ask');
+    appReplace('/(tabs)/ask');
     return;
   }
-  router.replace('/(tabs)/profile');
+  appReplace('/(tabs)/profile');
 }
 
 export default function MealScanResultScreen() {
   const insets = useSafeAreaInsets();
   const draft = useMealScanDraft((s) => s.draft);
   const clearDraft = useMealScanDraft((s) => s.clearDraft);
-  const addMealLog = useBioTwinStore((s) => s.addMealLog);
+  const { addMealLog } = useDashboardMealActions();
+  const profile = useDashboardProfile();
   const setLastLoggedMealId = useCameraNavStore((s) => s.setLastLoggedMealId);
   const setScanMode = useCameraNavStore((s) => s.setScanMode);
   const consumeReturnTab = useCameraNavStore((s) => s.consumeReturnTab);
@@ -138,7 +143,7 @@ export default function MealScanResultScreen() {
   useEffect(() => {
     // Only bounce to camera when opened with no draft — not after Log / Retake clears it.
     if (!draft && !isLeavingRef.current) {
-      router.replace('/(tabs)/log');
+      appReplace('/(tabs)/log');
     }
   }, [draft]);
 
@@ -183,13 +188,13 @@ export default function MealScanResultScreen() {
       inferredItems,
       title: draft.title,
       loggedAt,
-      mealSlot: draft.slot,
+      mealSlot: inferMealSlot(loggedAt, profile?.mealLogs ?? []),
       imageUri,
       macros: scaledMacros,
       servingCount: isLabelScan ? servingCount : undefined,
     });
     if (mealId) setLastLoggedMealId(mealId);
-    router.replace('/(tabs)/meals');
+    appReplace('/(tabs)/meals');
     clearDraft();
   };
 
@@ -202,7 +207,7 @@ export default function MealScanResultScreen() {
   const handleRetake = () => {
     isLeavingRef.current = true;
     setScanMode(draft.scanMode);
-    router.replace('/(tabs)/log');
+    appReplace('/(tabs)/log');
     clearDraft();
   };
 
@@ -251,19 +256,22 @@ export default function MealScanResultScreen() {
                 label="Protein"
                 value={displayMacros.proteinG}
                 progress={macroProgress(displayMacros.proteinG, proteinTarget, 71)}
-                color="#F4D8E1"
+                color={MACRO_NUTRIENT_RING_ON_DARK.protein}
+                trackColor={MACRO_NUTRIENT_RING_TRACK_ON_DARK.protein}
               />
               <MacroRing
                 label="Fat"
                 value={displayMacros.fatsG}
                 progress={macroProgress(displayMacros.fatsG, FAT_DAILY_REFERENCE_G, FAT_DAILY_REFERENCE_G)}
-                color="#C7A78E"
+                color={MACRO_NUTRIENT_RING_ON_DARK.fat}
+                trackColor={MACRO_NUTRIENT_RING_TRACK_ON_DARK.fat}
               />
               <MacroRing
                 label="Carbs"
                 value={displayMacros.carbsG}
                 progress={macroProgress(displayMacros.carbsG, carbsTarget, 175)}
-                color="#FFFFFF"
+                color={MACRO_NUTRIENT_RING_ON_DARK.carbs}
+                trackColor={MACRO_NUTRIENT_RING_TRACK_ON_DARK.carbs}
               />
             </View>
           </View>
@@ -374,7 +382,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   card: {
-    borderRadius: radius.xl,
+    ...panel,
     overflow: 'hidden',
     backgroundColor: colors.cta,
     ...shadows.card,
@@ -463,6 +471,7 @@ const styles = StyleSheet.create({
   chip: {
     backgroundColor: colors.surfaceWarm,
     borderRadius: radius.full,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: spacing.xs + 2,
     borderWidth: 1,

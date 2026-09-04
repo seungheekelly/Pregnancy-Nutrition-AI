@@ -4,14 +4,14 @@ import { StyleSheet } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import {
-  RecipeBrowseStackHeader,
-  RecipeBrowseView,
+    RecipeBrowseStackHeader,
+    RecipeBrowseView,
 } from '@/src/components/meals/RecipeBrowseView';
 import { RecipeThemeGrid } from '@/src/components/meals/RecipeThemeGrid';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
 import { colors, spacing } from '@/src/constants/design';
-import { useBioTwinStore } from '@/src/features/bio-twin/store';
+import { useCompanionAccess, useDashboardProfile } from '@/src/features/support-circle/mode';
 import { parseLocalDateKey } from '@/src/features/home/check-in-constants';
 import { MEAL_SLOT_LABELS, MEAL_SLOT_OPTIONS, type MealSlot } from '@/src/features/meals/day-log';
 import { getSavedMeals, searchRecipes } from '@/src/features/meals/recipe-catalog';
@@ -29,7 +29,9 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 
 export default function RecipesScreen() {
   const { date: dateParam } = useLocalSearchParams<{ date?: string | string[] }>();
-  const profile = useBioTwinStore((s) => s.profile);
+  const profile = useDashboardProfile();
+  const { canView } = useCompanionAccess();
+  const canSave = canView('mealPlan');
   const planDate = parseLocalDateKey(firstParam(dateParam) ?? '') ?? new Date();
   const [filter, setFilter] = useState<CatalogFilter>('all');
   const [savedOpen, setSavedOpen] = useState(false);
@@ -56,10 +58,10 @@ export default function RecipesScreen() {
       <Stack.Screen
         options={RecipeBrowseStackHeader({
           savedCount: savedMeals.length,
-          onOpenSaved: () => setSavedOpen(true),
+          onOpenSaved: canSave ? () => setSavedOpen(true) : undefined,
         })}
       />
-      <Screen stackHeader tabBarInset={false} backgroundColor={colors.surface} showScrollIndicator>
+      <Screen scroll={false} stackHeader tabBarInset={false} backgroundColor={colors.surface}>
         <RecipeBrowseView
           profile={profile}
           recipes={recipes}

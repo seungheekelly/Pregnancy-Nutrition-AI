@@ -3,6 +3,18 @@ import type { BioDigitalTwin, BioDigitalTwinInput } from '@/src/features/bio-twi
 import * as bioTwinService from '@/src/features/bio-twin/service';
 import type { AppSettings, CapacityLevel, CheckInSymptomEntry, DailyFeeling, HydrationLogSource, MealLog, MealSlot, SymptomLogDraft } from '@/src/types';
 import { setOnboardingComplete } from '@/src/lib/storage/secure';
+import { scheduleCompanionLiveSync } from '@/src/features/support-circle/live-sync';
+import { isCompanionLocalOnly } from '@/src/features/support-circle/writes';
+
+function commitProfile(
+  set: (partial: Partial<BioTwinState>) => void,
+  profile: BioDigitalTwin | null | undefined,
+  extra?: Partial<BioTwinState>
+) {
+  if (!profile) return;
+  set({ profile, ...extra });
+  scheduleCompanionLiveSync(profile);
+}
 
 interface BioTwinState {
   profile: BioDigitalTwin | null;
@@ -31,7 +43,9 @@ interface BioTwinState {
   updateMealLogSlot: (mealId: string, mealSlot: MealSlot) => Promise<void>;
   updateMealLog: (
     mealId: string,
-    patch: Partial<Pick<MealLog, 'mealSlot' | 'loggedAt' | 'inferredItems' | 'imageUri' | 'macros' | 'title'>>
+    patch: Partial<
+      Pick<MealLog, 'mealSlot' | 'loggedAt' | 'inferredItems' | 'imageUri' | 'macros' | 'title' | 'fdcNutrients'>
+    >
   ) => Promise<void>;
   deleteMealLog: (mealId: string) => Promise<void>;
   completeOnboarding: (input: BioDigitalTwinInput) => Promise<void>;
@@ -50,6 +64,7 @@ export const useBioTwinStore = create<BioTwinState>((set, get) => ({
     try {
       const profile = await bioTwinService.getProfile();
       set({ profile, isInitialized: true, isLoading: false });
+      scheduleCompanionLiveSync(profile);
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'Failed to initialize', isLoading: false, isInitialized: true });
     }
@@ -60,6 +75,7 @@ export const useBioTwinStore = create<BioTwinState>((set, get) => ({
     try {
       const profile = await bioTwinService.getProfile();
       set({ profile, isLoading: false });
+      scheduleCompanionLiveSync(profile);
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'Failed to load profile', isLoading: false });
     }
@@ -69,7 +85,7 @@ export const useBioTwinStore = create<BioTwinState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const profile = await bioTwinService.saveProfile(input);
-      set({ profile, isLoading: false });
+      commitProfile(set, profile, { isLoading: false });
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'Failed to save profile', isLoading: false });
     }
@@ -77,96 +93,106 @@ export const useBioTwinStore = create<BioTwinState>((set, get) => ({
 
   updateSettings: async (settings) => {
     const updated = await bioTwinService.updateProfileSettings(settings);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   setCapacityLevel: async (level) => {
     const updated = await bioTwinService.updateCapacityLevel(level);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   submitDailyCheckIn: async (feeling, symptoms = []) => {
     const updated = await bioTwinService.submitDailyCheckIn(feeling, symptoms);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   logDailySymptom: async (draft) => {
     const updated = await bioTwinService.logDailySymptom(draft);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   deleteDailySymptom: async (entryId) => {
     const updated = await bioTwinService.deleteDailySymptom(entryId);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   dismissHydrationReminder: async (slotId) => {
     const updated = await bioTwinService.dismissHydrationReminder(slotId);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   logHydrationIntake: async (amountMl, source = 'custom') => {
     const updated = await bioTwinService.logHydrationIntake(amountMl, source);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   deleteHydrationIntake: async (entryId) => {
     const updated = await bioTwinService.deleteHydrationIntake(entryId);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   addMealLog: async (log) => {
+    if (isCompanionLocalOnly()) return null;
     const updated = await bioTwinService.addMealLog(log);
     if (updated) {
-      set({ profile: updated.profile });
+      commitProfile(set, updated.profile);
       return updated.id;
     }
     return null;
   },
 
   addMealPlanItem: async (recipeId, slot, date) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.addMealPlanItem(recipeId, slot, date);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   addCustomMealPlanItem: async (title, slot, date) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.addCustomMealPlanItem(title, slot, date);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   removeMealPlanItem: async (itemId) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.removeMealPlanItem(itemId);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   updateMealPlanItemSlot: async (itemId, slot) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.updateMealPlanItemSlotForProfile(itemId, slot);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   saveMeal: async (recipeId, defaultSlot) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.saveMeal(recipeId, defaultSlot);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   unsaveMeal: async (recipeId) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.unsaveMeal(recipeId);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   updateMealLogSlot: async (mealId, mealSlot) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.updateMealLogSlot(mealId, mealSlot);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   updateMealLog: async (mealId, patch) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.updateMealLog(mealId, patch);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   deleteMealLog: async (mealId) => {
+    if (isCompanionLocalOnly()) return;
     const updated = await bioTwinService.deleteMealLog(mealId);
-    if (updated) set({ profile: updated });
+    if (updated) commitProfile(set, updated);
   },
 
   completeOnboarding: async (input) => {
@@ -175,7 +201,7 @@ export const useBioTwinStore = create<BioTwinState>((set, get) => ({
       settings: { ...input.settings, onboardingComplete: true },
     });
     await setOnboardingComplete(true);
-    set({ profile });
+    commitProfile(set, profile);
   },
 
   saveProfileProgress: async (input) => {
@@ -186,7 +212,7 @@ export const useBioTwinStore = create<BioTwinState>((set, get) => ({
         settings: { ...input.settings, onboardingComplete: true },
       });
       await setOnboardingComplete(true);
-      set({ profile, isLoading: false });
+      commitProfile(set, profile, { isLoading: false });
     } catch (e) {
       set({
         error: e instanceof Error ? e.message : 'Failed to save profile',

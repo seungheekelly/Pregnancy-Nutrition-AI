@@ -7,33 +7,79 @@ import { HydrationReminder } from '@/src/components/home/HydrationReminder';
 import { SymptomLogSheet } from '@/src/components/home/SymptomLogSheet';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, radius, shadows, spacing } from '@/src/constants/design';
+import { colors, panel, radius, shadows, spacing } from '@/src/constants/design';
 import { useBioTwinStore } from '@/src/features/bio-twin/store';
 import {
-  SYMPTOM_SEVERITY_THEME,
-  formatSymptomLabel,
-  normalizeCheckInSymptoms,
+    SYMPTOM_SEVERITY_THEME,
+    formatSymptomLabel,
+    getSymptomHistory,
+    normalizeCheckInSymptoms,
 } from '@/src/features/home/check-in-constants';
 import { buildDailyBanner, getTodayCheckIn } from '@/src/features/home/daily-banner';
+import { useCompanionAccess, useCompanionModeStore } from '@/src/features/support-circle/mode';
 import type { BioDigitalTwin, CheckInSymptomEntry, SymptomLogDraft } from '@/src/types';
 
 const DASHBOARD_CARD_HEIGHT = 148;
 const DASHBOARD_VISIBLE_SYMPTOMS = 3;
 
 const symptomPalette = {
-  card: '#FFFCFD',
-  sky: ['#F7E6ED', '#FBF3F6', '#FFFCFD'] as const,
+  edge: '#D7F1DB',
+  center: '#EDF9EF',
+  /** 1px rim, slightly darker than `edge` — same weight as the meal planner outline. */
+  outline: '#B5E4BC',
 };
+
+/** rgba form of `edge`, so the rim tint fades out without passing through grey. */
+const EDGE_TINT = ['rgba(215, 241, 219, 1)', 'rgba(215, 241, 219, 0)'] as const;
+/** The tint is fully gone 30% in from each edge; everything inside stays `center`. */
+const EDGE_INSET = 0.3;
+
+function SymptomCardWash() {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wash]}>
+      <LinearGradient
+        colors={EDGE_TINT}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: EDGE_INSET, y: 0.5 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={EDGE_TINT}
+        start={{ x: 1, y: 0.5 }}
+        end={{ x: 1 - EDGE_INSET, y: 0.5 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={EDGE_TINT}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: EDGE_INSET }}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={EDGE_TINT}
+        start={{ x: 0.5, y: 1 }}
+        end={{ x: 0.5, y: 1 - EDGE_INSET }}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+  );
+}
 
 interface DailyCheckInCardProps {
   profile: BioDigitalTwin;
 }
 
 export function DailyCheckInCard({ profile }: DailyCheckInCardProps) {
+  const { canView, canEdit } = useCompanionAccess();
+  const ownerName = useCompanionModeStore((s) => s.session?.snapshot.firstName?.trim());
   const logDailySymptom = useBioTwinStore((s) => s.logDailySymptom);
   const deleteDailySymptom = useBioTwinStore((s) => s.deleteDailySymptom);
   const todayCheckIn = getTodayCheckIn(profile);
   const banner = useMemo(() => buildDailyBanner(profile), [profile]);
+  const history = useMemo(() => getSymptomHistory(profile), [profile]);
+  const showHydration = canView('hydration');
+  const showSymptoms = canView('symptoms');
+  const symptomsEditable = canEdit('symptoms');
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -66,30 +112,37 @@ export function DailyCheckInCard({ profile }: DailyCheckInCardProps) {
     <View style={styles.wrap}>
       <DailyBanner content={banner} />
 
+      {showHydration || showSymptoms ? (
       <View style={styles.dailyRow}>
+        {showHydration ? (
         <View style={styles.dailyColumn}>
           <HydrationReminder profile={profile} />
         </View>
+        ) : null}
+        {showSymptoms ? (
         <View style={styles.dailyColumn}>
           <Pressable
-            onPress={() => setSheetOpen(true)}
-            style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-            accessibilityRole="button"
-            accessibilityLabel={`${copy.symptomsLog.prompt}. ${countLabel}. Open to log symptoms.`}
+            onPress={() => {
+              if (!showSymptoms) return;
+              setSheetOpen(true);
+            }}
+            disabled={!showSymptoms}
+            style={({ pressed }) => [styles.card, pressed && showSymptoms && styles.cardPressed]}
+            accessibilityRole={showSymptoms ? 'button' : 'summary'}
+            accessibilityState={{ disabled: !showSymptoms }}
+            accessibilityLabel={
+              symptomsEditable
+                ? `${copy.symptomsLog.prompt}. ${countLabel}. Open to log symptoms.`
+                : `${copy.symptomsLog.prompt}. ${countLabel}. Open to view logs.`
+            }
           >
-            <LinearGradient
-              colors={[...symptomPalette.sky]}
-              start={{ x: 0.2, y: 0 }}
-              end={{ x: 0.8, y: 1 }}
-              pointerEvents="none"
-              style={StyleSheet.absoluteFill}
-            />
+            <SymptomCardWash />
             <View style={styles.content}>
               <View style={styles.header}>
                 <ThemedText variant="subtitle" style={styles.prompt}>
                   {copy.symptomsLog.prompt}
                 </ThemedText>
-                <ThemedText variant="caption" muted>
+                <ThemedText variant="caption" muted style={styles.count}>
                   {countLabel}
                 </ThemedText>
               </View>
@@ -97,13 +150,24 @@ export function DailyCheckInCard({ profile }: DailyCheckInCardProps) {
             </View>
           </Pressable>
         </View>
+        ) : null}
       </View>
+      ) : null}
 
       <SymptomLogSheet
-        visible={sheetOpen}
+        visible={sheetOpen && showSymptoms}
         logs={savedSymptoms}
-        onLog={(draft) => void addSymptom(draft)}
-        onDelete={(entryId) => void removeSymptom(entryId)}
+        history={history}
+        readOnly={!symptomsEditable}
+        ownerName={ownerName}
+        onLog={(draft) => {
+          if (!symptomsEditable) return;
+          void addSymptom(draft);
+        }}
+        onDelete={(entryId) => {
+          if (!symptomsEditable) return;
+          void removeSymptom(entryId);
+        }}
         onClose={() => setSheetOpen(false)}
         submitting={submitting}
       />
@@ -181,10 +245,15 @@ const styles = StyleSheet.create({
     height: DASHBOARD_CARD_HEIGHT,
     minHeight: DASHBOARD_CARD_HEIGHT,
     maxHeight: DASHBOARD_CARD_HEIGHT,
-    borderRadius: radius.lg,
+    ...panel,
     overflow: 'hidden',
-    backgroundColor: symptomPalette.card,
+    backgroundColor: symptomPalette.center,
+    borderWidth: 1,
+    borderColor: symptomPalette.outline,
     ...shadows.card,
+  },
+  wash: {
+    backgroundColor: symptomPalette.center,
   },
   cardPressed: {
     opacity: 0.94,
@@ -198,10 +267,13 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   prompt: {
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   header: {
     gap: 2,
+  },
+  count: {
+    color: 'rgba(47, 47, 47, 0.66)',
   },
   tags: {
     gap: spacing.xs,
@@ -234,6 +306,7 @@ const styles = StyleSheet.create({
   },
   tag: {
     width: '100%',
+    alignItems: 'center',
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radius.full,
@@ -241,5 +314,6 @@ const styles = StyleSheet.create({
   },
   tagLabel: {
     fontWeight: '600',
+    textAlign: 'center',
   },
 });

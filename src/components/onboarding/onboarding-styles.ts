@@ -1,14 +1,15 @@
 import { StyleSheet } from 'react-native';
 
-import { colors, fonts, radius, spacing } from '@/src/constants/design';
+import { capsule, colors, fonts, panel, spacing } from '@/src/constants/design';
 
 /** Shared styles for onboarding form fields — matches style guide inputs. */
 export const onboardingFieldStyles = StyleSheet.create({
   input: {
+    ...capsule,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sm,
-    padding: spacing.sm + 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
     fontSize: 16,
     lineHeight: 24,
     color: colors.text,
@@ -17,7 +18,7 @@ export const onboardingFieldStyles = StyleSheet.create({
   },
   errorBox: {
     backgroundColor: colors.errorSurface,
-    borderRadius: radius.sm,
+    ...panel,
     padding: spacing.sm + 4,
     borderWidth: 1,
     borderColor: colors.errorBorder,
@@ -30,7 +31,6 @@ export const onboardingFieldStyles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   content: {
-    flex: 1,
     gap: spacing.md,
     paddingTop: spacing.lg,
   },

@@ -53,9 +53,9 @@ body {
     background-color: #3D3832;
   }
 }
-.thin-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(89, 70, 61, 0.35) transparent;
+#preview-status-bar,
+#preview-status-bar * {
+  pointer-events: none !important;
 }
 .thin-scrollbar::-webkit-scrollbar {
   width: 2px;
@@ -64,6 +64,6 @@ body {
   background: transparent;
 }
 .thin-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(89, 70, 61, 0.35);
+  background-color: rgba(47, 47, 47, 0.35);
   border-radius: 999px;
 }`;

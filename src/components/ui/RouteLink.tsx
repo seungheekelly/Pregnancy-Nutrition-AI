@@ -1,8 +1,9 @@
-import { Link, type Href } from 'expo-router';
+import { Link, usePathname, type Href } from 'expo-router';
 import { Platform, Pressable, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors } from '@/src/constants/design';
+import { resolveHref } from '@/src/features/support-circle/route';
 
 interface RouteLinkProps {
   href: Href;
@@ -13,8 +14,13 @@ interface RouteLinkProps {
 }
 
 export function RouteLink({ href, children, style, textStyle, variant = 'text' }: RouteLinkProps) {
+  const pathname = usePathname();
+  const resolved = (
+    typeof href === 'string' ? resolveHref(pathname, href) : href
+  ) as Href;
+
   return (
-    <Link href={href} asChild>
+    <Link href={resolved} asChild>
       <Pressable
         style={({ pressed }) => [
           styles.base,

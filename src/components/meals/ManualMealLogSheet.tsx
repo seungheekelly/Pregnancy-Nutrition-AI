@@ -8,18 +8,19 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppModal } from '@/src/components/ui/AppModal';
+import { LogSheetHost } from '@/src/components/home/LogSheetHost';
+import { useLogSheetMotion } from '@/src/components/home/useLogSheetMotion';
 import { Button } from '@/src/components/ui/Button';
 import { DisplayNumber } from '@/src/components/ui/DisplayNumber';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, fonts, layout, radius, shadows, spacing } from '@/src/constants/design';
+import { capsule, colors, fonts, layout, radius, shadows, spacing } from '@/src/constants/design';
 import { MEAL_SLOT_LABELS, MEAL_SLOT_OPTIONS, type MealSlot } from '@/src/features/meals/day-log';
 import { MealSlotIcon } from '@/src/components/meals/MealSlotIcon';
 import {
@@ -29,9 +30,12 @@ import {
   type ServingUnit,
   defaultManualMealSlot,
 } from '@/src/features/meals/manual-meal-log';
+import type { MealLog } from '@/src/types';
 
 interface ManualMealLogSheetProps {
   visible: boolean;
+  logDate?: Date;
+  existingMealLogs?: Pick<MealLog, 'loggedAt' | 'mealSlot'>[];
   onSave: (draft: ManualMealLogDraft) => void;
   onClose: () => void;
 }
@@ -44,32 +48,43 @@ function FieldLabel({ children }: { children: string }) {
   );
 }
 
-export function ManualMealLogSheet({ visible, onSave, onClose }: ManualMealLogSheetProps) {
+export function ManualMealLogSheet({
+  visible,
+  logDate = new Date(),
+  existingMealLogs = [],
+  onSave,
+  onClose,
+}: ManualMealLogSheetProps) {
   const insets = useSafeAreaInsets();
   const statusBarOffset = Platform.OS === 'web' ? layout.statusBarHeight : insets.top;
+  const { presented, sheetStyle, backdropStyle } = useLogSheetMotion(visible);
 
   const [mealName, setMealName] = useState('');
   const [servingAmount, setServingAmount] = useState(1);
   const [servingUnit, setServingUnit] = useState<ServingUnit>('Plate');
-  const [mealSlot, setMealSlot] = useState<MealSlot>(defaultManualMealSlot());
+  const [mealSlot, setMealSlot] = useState<MealSlot>(() =>
+    defaultManualMealSlot(logDate, existingMealLogs)
+  );
   const [description, setDescription] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [nameFocused, setNameFocused] = useState(false);
   const [unitMenuOpen, setUnitMenuOpen] = useState(false);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [mealSlotTouched, setMealSlotTouched] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     setMealName('');
     setServingAmount(1);
     setServingUnit('Plate');
-    setMealSlot(defaultManualMealSlot());
+    setMealSlot(defaultManualMealSlot(logDate, existingMealLogs));
     setDescription('');
     setImageUri(null);
     setNameFocused(false);
     setUnitMenuOpen(false);
     setCategoryMenuOpen(false);
-  }, [visible]);
+    setMealSlotTouched(false);
+  }, [visible, logDate, existingMealLogs]);
 
   const canSave = mealName.trim().length > 0;
 
@@ -92,29 +107,33 @@ export function ManualMealLogSheet({ visible, onSave, onClose }: ManualMealLogSh
       servingAmount,
       servingUnit,
       mealSlot,
+      mealSlotSpecified: mealSlotTouched,
       description: description.trim(),
       imageUri: imageUri ?? undefined,
     });
   };
 
   return (
-    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <LogSheetHost visible={visible} presented={presented} onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
-        <Animated.View
-          entering={SlideInDown.springify().damping(18).stiffness(180)}
-          exiting={SlideOutDown.duration(220)}
-          style={[
-            styles.sheet,
-            {
-              marginTop: statusBarOffset + 10,
-              paddingBottom: Math.max(insets.bottom, spacing.md) + layout.bottomInsetExtra,
-            },
-          ]}
-        >
+        {presented ? (
+          <>
+            <Animated.View style={[styles.backdrop, backdropStyle]}>
+              <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.sheet,
+                {
+                  marginTop: statusBarOffset + 10,
+                  paddingBottom: Math.max(insets.bottom, spacing.md) + layout.bottomInsetExtra,
+                },
+                sheetStyle,
+              ]}
+            >
           <View style={styles.handle} />
           <ScrollView
             bounces={false}
@@ -122,9 +141,24 @@ export function ManualMealLogSheet({ visible, onSave, onClose }: ManualMealLogSh
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            <ThemedText variant="title" style={styles.title}>
-              {copy.logging.manualLogTitle}
-            </ThemedText>
+            <View style={styles.header}>
+              <ThemedText variant="title" style={styles.title}>
+                {copy.logging.manualLogTitle}
+              </ThemedText>
+              <Pressable
+                onPress={onClose}
+                hitSlop={8}
+                style={({ pressed }) => [styles.closeButton, pressed && styles.closeButtonPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
+                <SymbolView
+                  name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                  size={18}
+                  tintColor={colors.text}
+                />
+              </Pressable>
+            </View>
 
             <View style={styles.photoWrap}>
               <View style={styles.photoCircle}>
@@ -284,6 +318,7 @@ export function ManualMealLogSheet({ visible, onSave, onClose }: ManualMealLogSh
                       key={slot}
                       onPress={() => {
                         setMealSlot(slot);
+                        setMealSlotTouched(true);
                         setCategoryMenuOpen(false);
                       }}
                       style={[styles.menuItem, slot === mealSlot && styles.menuItemSelected]}
@@ -316,9 +351,11 @@ export function ManualMealLogSheet({ visible, onSave, onClose }: ManualMealLogSh
 
             <Button title={copy.logging.manualLogSave} onPress={submit} disabled={!canSave} size="lg" />
           </ScrollView>
-        </Animated.View>
+            </Animated.View>
+          </>
+        ) : null}
       </KeyboardAvoidingView>
-    </AppModal>
+    </LogSheetHost>
   );
 }
 
@@ -329,13 +366,14 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(89, 70, 61, 0.28)',
+    backgroundColor: 'rgba(47, 47, 47, 0.28)',
   },
   sheet: {
     maxHeight: '92%',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     ...shadows.float,
@@ -352,9 +390,24 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingBottom: spacing.lg,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   title: {
+    flex: 1,
     letterSpacing: -0.3,
-    textAlign: 'center',
+  },
+  closeButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeButtonPressed: {
+    opacity: 0.85,
   },
   photoWrap: {
     alignSelf: 'center',
@@ -412,9 +465,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    ...capsule,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: Platform.OS === 'ios' ? spacing.sm + 2 : spacing.xs,
     backgroundColor: colors.surface,
@@ -442,13 +495,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    ...capsule,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
     backgroundColor: colors.surface,
-    minHeight: 52,
   },
   stepperButton: {
     width: 28,
@@ -460,13 +512,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    ...capsule,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
     backgroundColor: colors.surface,
-    minHeight: 52,
   },
   selectValue: {
     flex: 1,
@@ -476,7 +527,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.xl,
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
@@ -495,7 +546,7 @@ const styles = StyleSheet.create({
   textAreaWrap: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.xl,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm + 2,

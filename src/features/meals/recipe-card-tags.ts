@@ -13,6 +13,7 @@ import {
   VITAL_NUTRIENT_COLORS,
   VITAL_SOURCE_TAG_LABELS,
 } from '@/src/features/meals/vital-nutrient-theme';
+import { macroTagStyle } from '@/src/features/meals/macro-nutrient-theme';
 import type { CheckInSymptomTag, Recommendation } from '@/src/types';
 
 export interface RecipeNutrientTag {
@@ -25,7 +26,6 @@ export interface RecipeNutrientTag {
 const NUTRIENT_TAG_COLORS: Partial<
   Record<NutrientId, { color: string; backgroundColor: string }>
 > = {
-  protein: { color: '#6B5080', backgroundColor: 'rgba(107, 80, 128, 0.14)' },
   fiber: { color: '#5A7A32', backgroundColor: 'rgba(90, 122, 50, 0.14)' },
   iodine: { color: '#2E6B8A', backgroundColor: 'rgba(46, 107, 138, 0.14)' },
   vitaminC: { color: '#C46A31', backgroundColor: 'rgba(196, 106, 49, 0.14)' },
@@ -68,6 +68,13 @@ function nutrientTagStyle(id: NutrientId): RecipeNutrientTag | null {
       color: VITAL_NUTRIENT_COLORS[vitalId],
       backgroundColor: VITAL_NUTRIENT_BG[vitalId],
     };
+  }
+
+  const macroStyle = macroTagStyle(id);
+  if (macroStyle) {
+    const label = nutrientRichLabel(id);
+    if (!label) return null;
+    return { id, label, ...macroStyle };
   }
 
   const colors = NUTRIENT_TAG_COLORS[id];

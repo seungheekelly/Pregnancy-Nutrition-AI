@@ -1,34 +1,34 @@
 import type { SFSymbol } from 'expo-symbols';
 
-import { isAbundantNutrient } from '@/src/features/meals/nutrient-analysis';
-import type { VitalMicroId } from '@/src/features/meals/nutrient-reference';
+import { isAbundantNutrient, type VitalMicroId } from '@/src/features/meals/nutrient-reference';
 
 /** Six vital micronutrients — equal HSL saturation (58%) and lightness (46%); hues spaced for distinction. */
 export const VITAL_NUTRIENT_COLORS: Record<VitalMicroId, string> = {
   folate: '#36B931',
-  iron: '#B93A31',
+  iron: '#C93A2B',
   calcium: '#313DB9',
   dha: '#31B9A7',
-  vitaminD: '#DBBA24',
+  vitaminD: '#FFCC00',
   choline: '#8731B9',
 };
 
 export const VITAL_NUTRIENT_BG: Record<VitalMicroId, string> = {
   folate: 'rgba(54, 185, 49, 0.14)',
-  iron: 'rgba(185, 58, 49, 0.14)',
+  iron: 'rgba(201, 58, 43, 0.14)',
   calcium: 'rgba(49, 61, 185, 0.14)',
   dha: 'rgba(49, 185, 167, 0.14)',
-  vitaminD: 'rgba(219, 186, 36, 0.14)',
+  vitaminD: 'rgba(255, 204, 0, 0.14)',
   choline: 'rgba(135, 49, 185, 0.14)',
 };
 
+/** Cell borders — lighter tint of each designated color (vitamin D uses full designated color). */
 export const VITAL_NUTRIENT_BORDER: Record<VitalMicroId, string> = {
-  folate: 'rgba(54, 185, 49, 0.28)',
-  iron: 'rgba(185, 58, 49, 0.28)',
-  calcium: 'rgba(49, 61, 185, 0.28)',
-  dha: 'rgba(49, 185, 167, 0.28)',
-  vitaminD: 'rgba(219, 186, 36, 0.28)',
-  choline: 'rgba(135, 49, 185, 0.28)',
+  folate: '#9AD598',
+  iron: '#EBB5B0',
+  calcium: '#B2B6E4',
+  dha: '#98DCD3',
+  vitaminD: '#FFD11A',
+  choline: '#D2B2E5',
 };
 
 export type PlatformSymbol = {
@@ -40,7 +40,6 @@ export type PlatformSymbol = {
 export const VITAL_NUTRIENT_ICONS: Partial<Record<VitalMicroId, PlatformSymbol>> = {
   folate: { ios: 'leaf.fill', android: 'eco', web: 'eco' },
   iron: { ios: 'drop.fill', android: 'water_drop', web: 'water_drop' },
-  calcium: { ios: 'figure.strengthtraining.traditional', android: 'fitness_center', web: 'fitness_center' },
   vitaminD: { ios: 'sun.max.fill', android: 'wb_sunny', web: 'wb_sunny' },
   choline: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' },
 };

@@ -3,7 +3,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { fonts, radius, spacing } from '@/src/constants/design';
+import { fonts, panel, spacing } from '@/src/constants/design';
 import type { PregnancySafety } from '@/src/features/meals/pregnancy-food-safety';
 
 const SAFE_GREEN = '#2E7D52';
@@ -66,7 +66,7 @@ export function isFlaggedIngredient(item: string, safety: PregnancySafety): bool
 
 const styles = StyleSheet.create({
   banner: {
-    borderRadius: radius.lg,
+    ...panel,
     borderWidth: 1,
     padding: spacing.md,
     gap: spacing.xs,

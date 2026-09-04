@@ -75,8 +75,10 @@ export async function getProfile(): Promise<BioDigitalTwin | null> {
     image_uri: string | null;
     macros_json: string | null;
     title: string | null;
+    recipe_id: string | null;
+    nutrients_json: string | null;
   }>(
-    'SELECT id, source, inferred_items, symptom_notes, emotional_tone, logged_at, meal_slot, image_uri, macros_json, title FROM meal_logs WHERE profile_id = ? ORDER BY logged_at DESC',
+    'SELECT id, source, inferred_items, symptom_notes, emotional_tone, logged_at, meal_slot, image_uri, macros_json, title, recipe_id, nutrients_json FROM meal_logs WHERE profile_id = ? ORDER BY logged_at DESC',
     [row.id]
   );
 
@@ -123,6 +125,8 @@ export async function getProfile(): Promise<BioDigitalTwin | null> {
       loggedAt: m.logged_at,
       mealSlot: (m.meal_slot as MealLog['mealSlot']) ?? undefined,
       imageUri: m.image_uri ?? undefined,
+      recipeId: m.recipe_id ?? undefined,
+      fdcNutrients: parseJson<MealLog['fdcNutrients']>(m.nutrients_json, null) ?? undefined,
       macros: parseJson<MealLog['macros'] | null>(m.macros_json, null) ?? undefined,
     })),
     symptoms: symptoms.map((s) => ({
@@ -320,8 +324,8 @@ export async function addMealLog(
   const db = await getDatabase();
   const id = generateId();
   await db.runAsync(
-    `INSERT INTO meal_logs (id, profile_id, source, inferred_items, symptom_notes, emotional_tone, logged_at, meal_slot, image_uri, macros_json, title)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO meal_logs (id, profile_id, source, inferred_items, symptom_notes, emotional_tone, logged_at, meal_slot, image_uri, macros_json, title, recipe_id, nutrients_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       profile.id,
@@ -334,6 +338,8 @@ export async function addMealLog(
       log.imageUri ?? null,
       log.macros ? JSON.stringify(log.macros) : null,
       log.title?.trim() ? log.title.trim() : null,
+      log.recipeId ?? null,
+      log.fdcNutrients ? JSON.stringify(log.fdcNutrients) : null,
     ]
   );
   const updated = await getProfile();
@@ -350,7 +356,9 @@ export async function updateMealLogSlot(
 
 export async function updateMealLog(
   mealId: string,
-  patch: Partial<Pick<MealLog, 'mealSlot' | 'loggedAt' | 'inferredItems' | 'imageUri' | 'macros' | 'title'>>
+  patch: Partial<
+    Pick<MealLog, 'mealSlot' | 'loggedAt' | 'inferredItems' | 'imageUri' | 'macros' | 'title' | 'fdcNutrients'>
+  >
 ): Promise<BioDigitalTwin | null> {
   const profile = await getProfile();
   if (!profile) return null;
@@ -365,6 +373,7 @@ export async function updateMealLog(
     inferredItems: patch.inferredItems ?? existing.inferredItems,
     imageUri: patch.imageUri !== undefined ? patch.imageUri : existing.imageUri,
     macros: patch.macros !== undefined ? patch.macros : existing.macros,
+    fdcNutrients: patch.fdcNutrients !== undefined ? patch.fdcNutrients : existing.fdcNutrients,
     title:
       patch.title !== undefined
         ? patch.title
@@ -374,7 +383,7 @@ export async function updateMealLog(
   };
 
   await db.runAsync(
-    `UPDATE meal_logs SET meal_slot = ?, logged_at = ?, inferred_items = ?, image_uri = ?, macros_json = ?, title = ?
+    `UPDATE meal_logs SET meal_slot = ?, logged_at = ?, inferred_items = ?, image_uri = ?, macros_json = ?, title = ?, nutrients_json = ?
      WHERE id = ?`,
     [
       next.mealSlot,
@@ -383,6 +392,7 @@ export async function updateMealLog(
       next.imageUri ?? null,
       next.macros ? JSON.stringify(next.macros) : null,
       next.title?.trim() ? next.title.trim() : null,
+      next.fdcNutrients ? JSON.stringify(next.fdcNutrients) : null,
       mealId,
     ]
   );

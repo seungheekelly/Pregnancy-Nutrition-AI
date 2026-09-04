@@ -12,6 +12,7 @@ import {
   type NeedKey,
 } from '@/src/features/home/feeling-context';
 import { resolveWhyHelps } from '@/src/features/recommendations/why-helps';
+import { catalogFoodIdForNeed, getSuggestionMockup } from '@/src/features/recommendations/food-image';
 import type { Recommendation, RecommendationWhyHelps } from '@/src/types';
 
 export const mockRecommendations: Recommendation[] = [
@@ -402,6 +403,33 @@ export function getRecommendationsForProfile(profile: BioDigitalTwin): Recommend
   const fallback =
     eligible.find((rec) => rec.id === 'rec-4') ?? mockRecommendations.find((rec) => rec.id === 'rec-4');
   return fallback ? [annotateRecommendation(fallback, context)] : [];
+}
+
+function isCatalogMealPhoto(rec: Recommendation) {
+  return (rec.type === 'meal' || rec.type === 'snack') && Boolean(getSuggestionMockup(rec.id));
+}
+
+/** Dashboard card: a real meal/snack photo for her current state, not a hydration-only row. */
+export function getDashboardMealSuggestion(profile: BioDigitalTwin): Recommendation | null {
+  const recs = getRecommendationsForProfile(profile);
+  const context = getFeelingContext(profile);
+  const need = recs[0]?.contextNeed ?? rankedNeedKeys(context)[0];
+  const fromRanked = recs.find(isCatalogMealPhoto);
+  if (fromRanked) return fromRanked;
+
+  const tagged = mockRecommendations.find(
+    (rec) =>
+      isCatalogMealPhoto(rec) &&
+      need &&
+      (primaryTagsOf(rec).includes(need) || rec.symptomTags?.includes(need))
+  );
+  if (tagged && need) return annotateForNeed(tagged, context, need);
+
+  const photoId = catalogFoodIdForNeed(need);
+  const fallback = mockRecommendations.find((rec) => rec.id === photoId)
+    ?? mockRecommendations.find((rec) => rec.id === 'rec-3');
+  if (fallback && need) return annotateForNeed(fallback, context, need);
+  return fallback ? annotateRecommendation(fallback, context) : null;
 }
 
 export function getCuratedMealsForProfile(

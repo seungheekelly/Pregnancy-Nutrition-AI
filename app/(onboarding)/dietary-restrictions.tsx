@@ -64,9 +64,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   chip: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
     borderRadius: radius.full,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,

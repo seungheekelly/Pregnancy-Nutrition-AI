@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Platform } from 'react-native';
 
-import { AppModal } from '@/src/components/ui/AppModal';
+import { LogSheetHost } from '@/src/components/home/LogSheetHost';
+import { useLogSheetMotion } from '@/src/components/home/useLogSheetMotion';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
 import { colors, layout, radius, shadows, spacing } from '@/src/constants/design';
@@ -13,28 +14,39 @@ interface LogMealOptionsSheetProps {
   visible: boolean;
   onScan: () => void;
   onManual: () => void;
+  onPlanner: () => void;
   onClose: () => void;
 }
 
-export function LogMealOptionsSheet({ visible, onScan, onManual, onClose }: LogMealOptionsSheetProps) {
+export function LogMealOptionsSheet({
+  visible,
+  onScan,
+  onManual,
+  onPlanner,
+  onClose,
+}: LogMealOptionsSheetProps) {
   const insets = useSafeAreaInsets();
   const statusBarOffset = Platform.OS === 'web' ? layout.statusBarHeight : insets.top;
+  const { presented, sheetStyle, backdropStyle } = useLogSheetMotion(visible);
 
   return (
-    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <LogSheetHost visible={visible} presented={presented} onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
-        <Animated.View
-          entering={SlideInDown.springify().damping(18).stiffness(180)}
-          exiting={SlideOutDown.duration(220)}
-          style={[
-            styles.sheet,
-            {
-              marginTop: statusBarOffset + 10,
-              paddingBottom: Math.max(insets.bottom, spacing.md) + layout.bottomInsetExtra + layout.floatingTabBarClearance,
-            },
-          ]}
-        >
+        {presented ? (
+          <>
+            <Animated.View style={[styles.backdrop, backdropStyle]}>
+              <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.sheet,
+                {
+                  marginTop: statusBarOffset + 10,
+                  paddingBottom: Math.max(insets.bottom, spacing.md) + layout.bottomInsetExtra + layout.floatingTabBarClearance,
+                },
+                sheetStyle,
+              ]}
+            >
           <View style={styles.handle} />
           <ThemedText variant="title" style={styles.title}>
             {copy.logging.logMealChooserTitle}
@@ -99,10 +111,40 @@ export function LogMealOptionsSheet({ visible, onScan, onManual, onClose }: LogM
                 tintColor={colors.textLight}
               />
             </Pressable>
+
+            <Pressable
+              onPress={onPlanner}
+              style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
+              accessibilityRole="button"
+              accessibilityLabel={copy.logging.logFromPlannerOption}
+            >
+              <View style={[styles.optionIcon, styles.optionIconPlanner]}>
+                <SymbolView
+                  name={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }}
+                  size={22}
+                  tintColor={colors.accent}
+                />
+              </View>
+              <View style={styles.optionCopy}>
+                <ThemedText variant="body" style={styles.optionTitle}>
+                  {copy.logging.logFromPlannerOption}
+                </ThemedText>
+                <ThemedText variant="caption" muted>
+                  {copy.logging.logFromPlannerOptionHint}
+                </ThemedText>
+              </View>
+              <SymbolView
+                name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                size={16}
+                tintColor={colors.textLight}
+              />
+            </Pressable>
           </View>
-        </Animated.View>
+            </Animated.View>
+          </>
+        ) : null}
       </View>
-    </AppModal>
+    </LogSheetHost>
   );
 }
 
@@ -113,12 +155,13 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(89, 70, 61, 0.28)',
+    backgroundColor: 'rgba(47, 47, 47, 0.28)',
   },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     gap: spacing.sm,
@@ -148,7 +191,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.background,
@@ -168,6 +212,9 @@ const styles = StyleSheet.create({
   },
   optionIconManual: {
     backgroundColor: colors.warmLight,
+  },
+  optionIconPlanner: {
+    backgroundColor: colors.accentLight,
   },
   optionCopy: {
     flex: 1,

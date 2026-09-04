@@ -6,9 +6,11 @@ import { colors, radius, spacing } from '@/src/constants/design';
 interface StateBadgeProps {
   label: string;
   variant?: 'default' | 'gentle' | 'muted';
+  /** Shifts label up 1px with extra bottom padding — logged meal cards only. */
+  nudgeText?: boolean;
 }
 
-export function StateBadge({ label, variant = 'default' }: StateBadgeProps) {
+export function StateBadge({ label, variant = 'default', nudgeText = false }: StateBadgeProps) {
   return (
     <View
       style={[
@@ -17,7 +19,7 @@ export function StateBadge({ label, variant = 'default' }: StateBadgeProps) {
         variant === 'muted' && styles.muted,
       ]}
     >
-      <ThemedText variant="label" style={styles.text}>
+      <ThemedText variant="label" style={[styles.text, nudgeText && styles.nudgeText]}>
         {label}
       </ThemedText>
     </View>
@@ -42,5 +44,9 @@ const styles = StyleSheet.create({
   },
   text: {
     color: colors.text,
+  },
+  nudgeText: {
+    marginTop: -1,
+    paddingBottom: 1,
   },
 });

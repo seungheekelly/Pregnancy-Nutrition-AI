@@ -80,16 +80,17 @@ export function hydrateRecipe(rec: Recommendation): Recommendation {
 }
 
 export function getRecipeNutrients(rec: Recommendation): MealNutrientAmount[] {
-  if (rec.nutrients && rec.nutrients.length > 0) return rec.nutrients;
   const ingredients = rec.ingredients ?? RECIPE_INGREDIENTS[rec.id] ?? [];
-  if (ingredients.length === 0) return [];
-  return buildMealInsight({
-    id: rec.id,
-    source: 'manual',
-    inferredItems: ingredients,
-    loggedAt: new Date().toISOString(),
-    title: rec.title,
-  }).nutrients;
+  if (ingredients.length > 0) {
+    return buildMealInsight({
+      id: rec.id,
+      source: 'manual',
+      inferredItems: ingredients,
+      loggedAt: new Date().toISOString(),
+      title: rec.title,
+    }).nutrients;
+  }
+  return rec.nutrients ?? [];
 }
 
 function statusNutrientGaps(profile: BioDigitalTwin): NutrientId[] {
@@ -185,7 +186,12 @@ export function describeCuratedMealsReason(profile: BioDigitalTwin): string {
 }
 
 export function getRecipeCatalog(profile: BioDigitalTwin): Recommendation[] {
-  return rankRecipes(profile, eligibleRecipes(profile));
+  const eligible = eligibleRecipes(profile);
+  if (eligible.length > 0) return rankRecipes(profile, eligible);
+  return rankRecipes(
+    profile,
+    allRecipeRecords().filter(isRecipe).map(hydrateRecipe)
+  );
 }
 
 export function getRecipesForSlot(profile: BioDigitalTwin, slot: MealSlot): Recommendation[] {

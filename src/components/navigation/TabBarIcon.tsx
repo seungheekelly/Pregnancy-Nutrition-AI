@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import type { OpaqueColorValue } from 'react-native';
-import Svg, { G, Path } from 'react-native-svg';
+import Svg, { Defs, G, Mask, Path, Rect } from 'react-native-svg';
 
 export type TabIconName = 'home' | 'meals' | 'log' | 'ask' | 'profile';
 
@@ -63,11 +63,20 @@ function ChatIcon(color: string, size: number) {
 
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityLabel="Ask">
-      <G transform="translate(10.15 8.55) scale(0.76) translate(19 0) scale(-1 1)">
-        <Path fill={color} stroke={color} strokeWidth={0.32} {...edge} d={bubble} />
+      <Defs>
+        <Mask id="chatRightCut" x={0} y={0} width={24} height={24} maskUnits="userSpaceOnUse">
+          <Rect x={0} y={0} width={24} height={24} fill="#FFFFFF" />
+          <G transform="translate(1.15 1.1)">
+            <Path fill="#000000" stroke="#000000" strokeWidth={2.2} {...edge} d={bubble} />
+          </G>
+        </Mask>
+      </Defs>
+      <G mask="url(#chatRightCut)">
+        <G transform="translate(10.15 8.55) scale(0.76) translate(19 0) scale(-1 1)">
+          <Path fill={color} stroke={color} strokeWidth={0.32} {...edge} d={bubble} />
+        </G>
       </G>
       <G transform="translate(1.15 1.1)">
-        <Path fill="#FFFFFF" stroke="#FFFFFF" strokeWidth={4.15} {...edge} d={bubble} />
         <Path fill={color} stroke={color} strokeWidth={0.32} {...edge} d={bubble} />
       </G>
     </Svg>
@@ -90,7 +99,7 @@ function ScanMealIcon(color: string, size: number) {
   const corner = {
     fill: 'none' as const,
     stroke: color,
-    strokeWidth: 2.2,
+    strokeWidth: 1.55,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
   };

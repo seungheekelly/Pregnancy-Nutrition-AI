@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { SymbolView } from 'expo-symbols';
 
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, radius, spacing } from '@/src/constants/design';
+import { capsule, colors, radius, spacing } from '@/src/constants/design';
 import { onboardingFieldStyles } from '@/src/components/onboarding/onboarding-styles';
 
 interface VoiceOrTextInputProps {
@@ -131,11 +131,11 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   inputBox: {
+    ...capsule,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sm,
     backgroundColor: colors.surface,
     paddingRight: spacing.xs,
   },
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     backgroundColor: 'transparent',
     margin: 0,
-    minHeight: 44,
+    minHeight: 48,
   },
   textInputMulti: {
     minHeight: 72,

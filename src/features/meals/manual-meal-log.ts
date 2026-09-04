@@ -11,12 +11,24 @@ export interface ManualMealLogDraft {
   servingAmount: number;
   servingUnit: ServingUnit;
   mealSlot: MealSlot;
+  /** True when the user picked a meal type in the log sheet. */
+  mealSlotSpecified?: boolean;
   description: string;
   imageUri?: string;
 }
 
-export function defaultManualMealSlot(): MealSlot {
-  return inferMealSlot(new Date().toISOString());
+type MealSlotLogRef = Pick<MealLog, 'loggedAt' | 'mealSlot'>;
+
+export function defaultManualMealSlot(
+  logDate: Date = new Date(),
+  existingLogs: MealSlotLogRef[] = []
+): MealSlot {
+  const now = new Date();
+  const merged = new Date(logDate);
+  merged.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
+  const loggedAt =
+    merged.getTime() > now.getTime() ? now.toISOString() : merged.toISOString();
+  return inferMealSlot(loggedAt, existingLogs);
 }
 
 export function mergeLogDateWithNow(date: Date): string {
@@ -48,14 +60,18 @@ function buildInferredItems(draft: ManualMealLogDraft): string[] {
 
 export function buildManualMealLogPayload(
   draft: ManualMealLogDraft,
-  logDate: Date
+  logDate: Date,
+  existingLogs: MealSlotLogRef[] = []
 ): Omit<MealLog, 'id'> {
+  const loggedAt = mergeLogDateWithNow(logDate);
   return {
     source: 'manual',
     title: draft.mealName.trim(),
     inferredItems: buildInferredItems(draft),
-    loggedAt: mergeLogDateWithNow(logDate),
-    mealSlot: draft.mealSlot,
+    loggedAt,
+    mealSlot: draft.mealSlotSpecified
+      ? draft.mealSlot
+      : inferMealSlot(loggedAt, existingLogs),
     imageUri: draft.imageUri,
   };
 }

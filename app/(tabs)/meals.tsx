@@ -1,19 +1,20 @@
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useAppRouter } from '@/src/lib/app-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
+import { LogFromPlannerSheet } from '@/src/components/meals/LogFromPlannerSheet';
 import { LogMealOptionsSheet } from '@/src/components/meals/LogMealOptionsSheet';
 import { ManualMealLogSheet } from '@/src/components/meals/ManualMealLogSheet';
 import { MealEntryCard } from '@/src/components/meals/MealEntryCard';
-import { MealsSectionHeading } from '@/src/components/meals/MealsSectionHeading';
 import { MealLogDatePicker } from '@/src/components/meals/MealLogDatePicker';
+import { MealsSectionHeading } from '@/src/components/meals/MealsSectionHeading';
 import { NutrientsTodayCard } from '@/src/components/meals/NutrientsTodayCard';
 import { YesterdayShortfallSuggestions } from '@/src/components/meals/YesterdayShortfallSuggestions';
+import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, fonts, radius, spacing } from '@/src/constants/design';
-import { useBioTwinStore } from '@/src/features/bio-twin/store';
+import { colors, spacing } from '@/src/constants/design';
 import { withCurrentPregnancyTiming } from '@/src/features/bio-twin/pregnancy-timing';
 import { useCameraNavStore } from '@/src/features/meals/camera-nav';
 import {
@@ -21,28 +22,37 @@ import {
     countMealsAndSnacks,
     isSameDay,
 } from '@/src/features/meals/day-log';
+import { buildManualMealLogPayload, type ManualMealLogDraft } from '@/src/features/meals/manual-meal-log';
+import { buildMealLogFromPlanItem, buildMealLogFromSavedMeal } from '@/src/features/meals/plan-meal-log';
 import {
     aggregateDayTotals,
     buildYesterdayShortfallSuggestions,
 } from '@/src/features/meals/nutrient-analysis';
 import { getPersonalizedIntakeTargets } from '@/src/features/meals/personalized-targets';
-import { buildManualMealLogPayload, type ManualMealLogDraft } from '@/src/features/meals/manual-meal-log';
+import {
+  applyUsdaNutritionToLoggedMeal,
+  shouldEnrichMealLogWithUsda,
+} from '@/src/features/meals/usda-meal-nutrition';
+import { useCompanionAccess, useDashboardMealActions, useDashboardProfile } from '@/src/features/support-circle/mode';
+import type { MealPlanItem, SavedMeal } from '@/src/types';
 
 export default function MealsScreen() {
-  const profile = useBioTwinStore((s) => s.profile);
+  const { canView, canEdit } = useCompanionAccess();
+  const { push } = useAppRouter();
+  const profile = useDashboardProfile();
   const effectiveProfile = useMemo(
     () => (profile ? withCurrentPregnancyTiming(profile) : null),
     [profile]
   );
-  const addMealLog = useBioTwinStore((s) => s.addMealLog);
-  const updateMealLog = useBioTwinStore((s) => s.updateMealLog);
-  const deleteMealLog = useBioTwinStore((s) => s.deleteMealLog);
+  const { addMealLog, updateMealLog, deleteMealLog } = useDashboardMealActions();
   const setReturnTab = useCameraNavStore((s) => s.setReturnTab);
   const lastLoggedMealId = useCameraNavStore((s) => s.lastLoggedMealId);
   const setLastLoggedMealId = useCameraNavStore((s) => s.setLastLoggedMealId);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [logOptionsOpen, setLogOptionsOpen] = useState(false);
   const [manualLogOpen, setManualLogOpen] = useState(false);
+  const [plannerLogOpen, setPlannerLogOpen] = useState(false);
+  const enrichedMealIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!lastLoggedMealId || !profile) return;
@@ -87,13 +97,39 @@ export default function MealsScreen() {
   );
 
   const isToday = isSameDay(selectedDate, new Date());
+  const mealsEditable = canEdit('meals');
 
-  const openLogOptions = () => setLogOptionsOpen(true);
+  useEffect(() => {
+    if (!profile || !mealsEditable) return;
+
+    const pending = profile.mealLogs.filter(
+      (log) => shouldEnrichMealLogWithUsda(log) && !enrichedMealIdsRef.current.has(log.id)
+    );
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      for (const log of pending.slice(0, 4)) {
+        if (cancelled) return;
+        enrichedMealIdsRef.current.add(log.id);
+        await applyUsdaNutritionToLoggedMeal(log.id, log.inferredItems, updateMealLog);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, mealsEditable, updateMealLog]);
+
+  const openLogOptions = () => {
+    if (!mealsEditable) return;
+    setLogOptionsOpen(true);
+  };
 
   const handleScanFood = () => {
     setLogOptionsOpen(false);
     setReturnTab('meals');
-    router.push('/(tabs)/log');
+    push('/(tabs)/log');
   };
 
   const handleOpenManualLog = () => {
@@ -101,15 +137,57 @@ export default function MealsScreen() {
     setManualLogOpen(true);
   };
 
+  const handleOpenPlannerLog = () => {
+    setLogOptionsOpen(false);
+    setPlannerLogOpen(true);
+  };
+
   const handleSaveManualLog = async (draft: ManualMealLogDraft) => {
-    const payload = buildManualMealLogPayload(draft, selectedDate);
+    const existingLogs = effectiveProfile?.mealLogs ?? [];
+    const payload = buildManualMealLogPayload(draft, selectedDate, existingLogs);
     const mealId = await addMealLog(payload);
     if (mealId) {
       setLastLoggedMealId(mealId);
       setSelectedDate(new Date(payload.loggedAt));
+      void applyUsdaNutritionToLoggedMeal(mealId, payload.inferredItems, updateMealLog);
     }
     setManualLogOpen(false);
   };
+
+  const logPickerMeal = async (payload: ReturnType<typeof buildMealLogFromPlanItem>) => {
+    if (!payload) return;
+    const mealId = await addMealLog(payload);
+    if (mealId) {
+      setLastLoggedMealId(mealId);
+      setSelectedDate(new Date(payload.loggedAt));
+      void applyUsdaNutritionToLoggedMeal(mealId, payload.inferredItems, updateMealLog);
+    }
+    setPlannerLogOpen(false);
+  };
+
+  const handleLogFromPlanner = async (item: MealPlanItem) => {
+    if (!effectiveProfile) return;
+    await logPickerMeal(
+      buildMealLogFromPlanItem(item, effectiveProfile, selectedDate, effectiveProfile.mealLogs)
+    );
+  };
+
+  const handleLogFromSavedMeal = async (meal: SavedMeal) => {
+    if (!effectiveProfile) return;
+    await logPickerMeal(
+      buildMealLogFromSavedMeal(meal, effectiveProfile, selectedDate, effectiveProfile.mealLogs)
+    );
+  };
+
+  if (!canView('meals')) {
+    return (
+      <Screen>
+        <ThemedText variant="body" muted>
+          This meal log isn't shared with you.
+        </ThemedText>
+      </Screen>
+    );
+  }
 
   if (!profile || !intakeTargets) {
     return (
@@ -125,10 +203,6 @@ export default function MealsScreen() {
     <Screen padded={false} tabBarInset backgroundColor={colors.surface}>
       <View style={styles.content}>
         <View style={styles.heroBlock}>
-          <ThemedText variant="hero" style={styles.title}>
-            Nutrition calendar
-          </ThemedText>
-
           <MealLogDatePicker
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
@@ -155,10 +229,15 @@ export default function MealsScreen() {
           </MealsSectionHeading>
 
           {entries.length === 0 ? (
-            <Card variant="glass" style={styles.emptyCard}>
-              <ThemedText variant="body" muted>
-                Nothing logged for this day yet. Snap a photo or describe what you ate — whenever works.
-              </ThemedText>
+            <Card variant="default" style={styles.emptyCard}>
+              <View style={styles.emptyBody}>
+                <ThemedText variant="bodySmall" style={styles.emptyText}>
+                  Nothing logged for this day yet.
+                </ThemedText>
+                {mealsEditable ? (
+                  <Button title="Log a meal" onPress={openLogOptions} style={styles.logMealButton} />
+                ) : null}
+              </View>
             </Card>
           ) : (
             <View style={styles.mealList}>
@@ -166,29 +245,28 @@ export default function MealsScreen() {
                 <MealEntryCard
                   key={entry.log.id}
                   entry={entry}
-                  highlighted={entry.log.id === lastLoggedMealId}
-                  onSave={(mealId, patch) => {
-                    void updateMealLog(mealId, patch);
-                  }}
-                  onDelete={(mealId) => {
-                    void deleteMealLog(mealId);
-                    if (lastLoggedMealId === mealId) setLastLoggedMealId(null);
-                  }}
+                  onSave={
+                    mealsEditable
+                      ? (mealId, patch) => {
+                          void updateMealLog(mealId, patch);
+                        }
+                      : undefined
+                  }
+                  onDelete={
+                    mealsEditable
+                      ? (mealId) => {
+                          void deleteMealLog(mealId);
+                          if (lastLoggedMealId === mealId) setLastLoggedMealId(null);
+                        }
+                      : undefined
+                  }
                 />
               ))}
+              {mealsEditable ? (
+                <Button title="Log a meal" onPress={openLogOptions} style={styles.logMealButton} />
+              ) : null}
             </View>
           )}
-
-          <Pressable
-            onPress={openLogOptions}
-            style={({ pressed }) => [styles.logButton, pressed && styles.logButtonPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Log a meal"
-          >
-            <ThemedText variant="bodySmall" style={styles.logButtonText}>
-              Log a meal →
-            </ThemedText>
-          </Pressable>
         </View>
       </View>
 
@@ -196,16 +274,34 @@ export default function MealsScreen() {
         visible={logOptionsOpen}
         onScan={handleScanFood}
         onManual={handleOpenManualLog}
+        onPlanner={handleOpenPlannerLog}
         onClose={() => setLogOptionsOpen(false)}
       />
 
       <ManualMealLogSheet
         visible={manualLogOpen}
+        logDate={selectedDate}
+        existingMealLogs={effectiveProfile?.mealLogs ?? []}
         onSave={(draft) => {
           void handleSaveManualLog(draft);
         }}
         onClose={() => setManualLogOpen(false)}
       />
+
+      {effectiveProfile ? (
+        <LogFromPlannerSheet
+          visible={plannerLogOpen}
+          profile={effectiveProfile}
+          planDate={selectedDate}
+          onSelectPlanItem={(item) => {
+            void handleLogFromPlanner(item);
+          }}
+          onSelectSavedMeal={(meal) => {
+            void handleLogFromSavedMeal(meal);
+          }}
+          onClose={() => setPlannerLogOpen(false)}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -214,15 +310,10 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.md,
     gap: spacing.lg,
-    marginTop: -spacing.sm,
+    marginTop: -10,
   },
   heroBlock: {
-    gap: spacing.sm + spacing.xs,
-  },
-  title: {
-    fontFamily: fonts.body,
-    fontWeight: '400',
-    letterSpacing: -0.6,
+    paddingTop: spacing.md,
   },
   mealsSection: {
     gap: spacing.sm,
@@ -232,22 +323,23 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   emptyCard: {
-    gap: spacing.sm,
+    minHeight: 220,
+    backgroundColor: '#FFF8FA',
+    borderColor: '#F4E0E6',
   },
-  logButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
+  emptyBody: {
+    flex: 1,
+    minHeight: 188,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
   },
-  logButtonPressed: {
-    opacity: 0.85,
+  emptyText: {
+    color: 'rgba(47, 47, 47, 0.48)',
+    textAlign: 'center',
   },
-  logButtonText: {
-    color: colors.accent,
-    fontWeight: '500',
+  logMealButton: {
+    alignSelf: 'stretch',
   },
 });

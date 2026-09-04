@@ -153,9 +153,11 @@ class WebDatabase {
         image_uri: params[8] ?? null,
         macros_json: params[9] ?? null,
         title: params[10] ?? null,
+        recipe_id: params[11] ?? null,
+        nutrients_json: params[12] ?? null,
       });
     } else if (q.startsWith('UPDATE meal_logs SET meal_slot = ?, logged_at')) {
-      const id = params[6];
+      const id = params[7];
       const idx = this.store.meal_logs.findIndex((r) => r.id === id);
       if (idx >= 0) {
         this.store.meal_logs[idx] = {
@@ -166,6 +168,7 @@ class WebDatabase {
           image_uri: params[3],
           macros_json: params[4],
           title: params[5],
+          nutrients_json: params[6],
         };
       }
     } else if (q.startsWith('UPDATE meal_logs SET meal_slot')) {

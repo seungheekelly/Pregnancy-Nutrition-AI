@@ -13,7 +13,7 @@ interface GradientBackgroundProps {
 
 export function GradientBackground({ variant = 'screen', style, children }: GradientBackgroundProps) {
   return (
-    <View style={[styles.wrap, style]}>
+    <View pointerEvents="none" style={[styles.wrap, style]}>
       <LinearGradient
         colors={[...gradients[variant]]}
         start={{ x: 0, y: 0 }}

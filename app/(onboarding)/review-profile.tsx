@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ConfirmableChipList } from '@/src/components/onboarding/ConfirmableChipList';
 import { AddMoreButton, CancelAddButton } from '@/src/components/onboarding/AddMoreButton';
 import { OnboardingHeader } from '@/src/components/onboarding/OnboardingHeader';
-import { OnboardingStep } from '@/src/components/onboarding/OnboardingStep';
 import { onboardingFieldStyles } from '@/src/components/onboarding/onboarding-styles';
 import { ReviewListRow } from '@/src/components/onboarding/ReviewListRow';
 import { SectionLabel } from '@/src/components/onboarding/SectionLabel';
@@ -214,7 +214,7 @@ export default function ReviewProfileScreen() {
       if (hasBlockingEssentials(snapshot)) {
         Alert.alert(
           'Profile saved',
-          'You can finish the remaining details anytime from Settings → Edit profile.'
+          'You can finish the remaining details anytime from Profile → Edit profile.'
         );
       }
 
@@ -307,15 +307,27 @@ export default function ReviewProfileScreen() {
   };
 
   return (
-    <Screen scroll={false} padded={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={onboardingFieldStyles.content}>
-          <OnboardingStep step={4} />
+    <Screen tabBarInset={false}>
+      <View style={onboardingFieldStyles.content}>
+          <Pressable
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+                return;
+              }
+              router.replace('/(tabs)/profile');
+            }}
+            hitSlop={8}
+            style={styles.headerBack}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <SymbolView
+              name={{ ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' }}
+              size={20}
+              tintColor={colors.text}
+            />
+          </Pressable>
           <OnboardingHeader title={copy.onboarding.reviewTitle} subtitle={copy.onboarding.reviewSubtitle} />
 
           {draft.documentsScanned && (
@@ -723,22 +735,22 @@ export default function ReviewProfileScreen() {
               />
             )}
             <ThemedText variant="caption" muted style={styles.saveHint}>
-              Save now and finish the rest later from Settings.
+              Save now and finish the rest later from Profile.
             </ThemedText>
           </View>
         </View>
-      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: spacing.md,
+  headerBack: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -spacing.xs,
+    marginBottom: spacing.xs,
   },
   section: {
     gap: spacing.sm,

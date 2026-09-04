@@ -1,31 +1,32 @@
-import { useEffect, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
+import { useEffect, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { StateBadge } from '@/src/components/ui/StateBadge';
-import { NutrientSourceBadge } from '@/src/components/meals/NutrientSourceBadge';
 import { MealSlotIcon } from '@/src/components/meals/MealSlotIcon';
+import { NutrientSourceBadge } from '@/src/components/meals/NutrientSourceBadge';
+import { SuggestionPhoto } from '@/src/components/home/SuggestionCard';
 import { AppModal } from '@/src/components/ui/AppModal';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
+import { StateBadge } from '@/src/components/ui/StateBadge';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, fonts, radius, spacing } from '@/src/constants/design';
 import { formatMealMenuName } from '@/src/features/home/meal-insights';
-import { formatNutrientLine } from '@/src/features/meals/nutrient-analysis';
 import {
-  MEAL_SLOT_LABELS,
-  MEAL_SLOT_OPTIONS,
-  type MealEntryView,
-  type MealSlot,
+    MEAL_SLOT_LABELS,
+    MEAL_SLOT_OPTIONS,
+    type MealEntryView,
+    type MealSlot,
 } from '@/src/features/meals/day-log';
+import { formatNutrientLine } from '@/src/features/meals/nutrient-analysis';
+import { getHydratedRecipeById } from '@/src/features/meals/recipe-catalog';
 import type { MealLog } from '@/src/types';
+
+const EDIT_FIELD_LINE_HEIGHT = 24;
+const EDIT_FIELD_VERTICAL_PADDING = 12;
+const EDIT_FIELD_HEIGHT = EDIT_FIELD_LINE_HEIGHT + EDIT_FIELD_VERTICAL_PADDING * 2;
+const EDIT_MULTILINE_MIN_HEIGHT = 96;
 
 interface MealEntryCardProps {
   entry: MealEntryView;
@@ -34,25 +35,54 @@ interface MealEntryCardProps {
     patch: Partial<Pick<MealLog, 'mealSlot' | 'loggedAt' | 'inferredItems' | 'title'>>
   ) => void;
   onDelete?: (mealId: string) => void;
-  highlighted?: boolean;
 }
 
 function formatTimeInput(loggedAt: string): string {
   const date = new Date(loggedAt);
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${hours}:${minutes}`;
+  let hours = date.getHours();
+  const minutes = date.getMinutes();
+  const meridiem = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  if (hours === 0) hours = 12;
+  return `${hours}:${String(minutes).padStart(2, '0')} ${meridiem}`;
 }
 
 function applyTimeToLoggedAt(loggedAt: string, timeValue: string): string | null {
-  const match = timeValue.trim().match(/^(\d{1,2}):(\d{2})$/);
+  const match = timeValue.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
   if (!match) return null;
-  const hours = Number(match[1]);
+
+  let hours = Number(match[1]);
   const minutes = Number(match[2]);
-  if (hours > 23 || minutes > 59) return null;
+  const meridiem = match[3].toUpperCase();
+
+  if (hours < 1 || hours > 12 || minutes > 59) return null;
+
+  if (meridiem === 'AM') {
+    if (hours === 12) hours = 0;
+  } else if (hours !== 12) {
+    hours += 12;
+  }
+
   const next = new Date(loggedAt);
   next.setHours(hours, minutes, 0, 0);
   return next.toISOString();
+}
+
+function confirmDeleteMealLog(onConfirm: () => void) {
+  const title = 'Delete this log?';
+  const message = 'Are you sure you want to delete this log?';
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    if (window.confirm(`${title}\n\n${message}`)) {
+      onConfirm();
+    }
+    return;
+  }
+
+  Alert.alert(title, message, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete log', style: 'destructive', onPress: onConfirm },
+  ]);
 }
 
 function parseIngredients(raw: string): string[] {
@@ -62,7 +92,37 @@ function parseIngredients(raw: string): string[] {
     .filter(Boolean);
 }
 
-export function MealEntryCard({ entry, onSave, onDelete, highlighted }: MealEntryCardProps) {
+function MealLogThumbnail({ log }: { log: MealLog }) {
+  if (log.imageUri) {
+    return (
+      <Image
+        source={{ uri: log.imageUri }}
+        style={styles.thumbnailImage}
+        contentFit="cover"
+        contentPosition={{ top: '65%', left: '50%' }}
+      />
+    );
+  }
+
+  const recipe = log.recipeId ? getHydratedRecipeById(log.recipeId) : undefined;
+  if (recipe) {
+    return (
+      <View style={styles.thumbnailImage}>
+        <SuggestionPhoto recommendation={recipe} fill />
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.thumbnailImage, styles.thumbnailPlaceholder]}>
+      <ThemedText variant="caption" muted>
+        No photo
+      </ThemedText>
+    </View>
+  );
+}
+
+export function MealEntryCard({ entry, onSave, onDelete }: MealEntryCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [slot, setSlot] = useState<MealSlot>(entry.slot);
@@ -82,7 +142,7 @@ export function MealEntryCard({ entry, onSave, onDelete, highlighted }: MealEntr
   const handleSave = () => {
     const nextLoggedAt = applyTimeToLoggedAt(entry.log.loggedAt, timeValue);
     if (!nextLoggedAt) {
-      setTimeError('Use 24-hour time like 08:30');
+      setTimeError('Use 12-hour time like 8:30 AM');
       return;
     }
     const inferredItems = parseIngredients(ingredientsText);
@@ -96,63 +156,58 @@ export function MealEntryCard({ entry, onSave, onDelete, highlighted }: MealEntr
   };
 
   const handleDelete = () => {
-    onDelete?.(entry.log.id);
-    setEditing(false);
+    confirmDeleteMealLog(() => {
+      onDelete?.(entry.log.id);
+      setEditing(false);
+    });
   };
 
   return (
     <>
-      <Card variant="glass" style={[styles.card, highlighted && styles.cardHighlighted]}>
-        {entry.log.imageUri ? (
-          <Image
-            source={{ uri: entry.log.imageUri }}
-            style={styles.thumbnail}
-            contentFit="cover"
-            contentPosition={{ top: '65%', left: '50%' }}
-          />
-        ) : (
-          <View style={[styles.thumbnail, styles.thumbnailPlaceholder]}>
-            <ThemedText variant="caption" muted>
-              No photo
-            </ThemedText>
+      <View style={styles.cardOuter}>
+        <Card variant="default" style={styles.card}>
+          <View style={styles.thumbnail}>
+            <MealLogThumbnail log={entry.log} />
           </View>
-        )}
 
-        <View style={styles.metaRow}>
-          <View style={styles.metaLeft}>
-            <View style={styles.slotTitleRow}>
-              <MealSlotIcon slot={entry.slot} size={18} />
-              <ThemedText variant="subtitle" style={styles.slotLabel}>
-                {entry.slotLabel}
-              </ThemedText>
-            </View>
-            <ThemedText variant="caption" muted style={styles.timeLabel}>
-              {entry.timeLabel}
-            </ThemedText>
-          </View>
-          <Pressable
-            onPress={() => setEditing(true)}
-            style={styles.editButton}
-            accessibilityRole="button"
-            accessibilityLabel="Edit meal log"
-          >
-            <SymbolView
-              name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
-              size={16}
-              tintColor={colors.text}
-            />
-            <ThemedText variant="caption" style={styles.editLabel}>
-              Edit
-            </ThemedText>
-          </Pressable>
-        </View>
-
-        <ThemedText
-          variant="body"
-          style={[styles.description, entry.vitalSourceTags.length === 0 && entry.otherTags.length === 0 && entry.ingredients.length === 0 && styles.descriptionSolo]}
+        <View
+          style={[
+            styles.metaBlock,
+            entry.vitalSourceTags.length === 0 &&
+              entry.otherTags.length === 0 &&
+              entry.ingredients.length === 0 &&
+              styles.metaBlockSolo,
+          ]}
         >
-          {entry.description}
-        </ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText variant="title" style={styles.mealTitle} numberOfLines={2}>
+              {entry.description}
+            </ThemedText>
+            {(onSave || onDelete) ? (
+              <Pressable
+                onPress={() => setEditing(true)}
+                style={styles.editButton}
+                accessibilityRole="button"
+                accessibilityLabel="Edit meal log"
+              >
+                <SymbolView
+                  name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+                  size={16}
+                  tintColor={colors.text}
+                />
+                <ThemedText variant="caption" style={styles.editLabel}>
+                  Edit
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={styles.metaSubline}>
+            <MealSlotIcon slot={entry.slot} size={16} color={colors.textMuted} />
+            <ThemedText variant="bodySmall" muted style={styles.metaSublineText}>
+              {`${entry.slotLabel} · ${entry.timeLabel}`}
+            </ThemedText>
+          </View>
+        </View>
 
         {entry.ingredients.length > 0 ? (
           <Pressable onPress={() => setExpanded(!expanded)} style={styles.expandTrigger}>
@@ -185,22 +240,38 @@ export function MealEntryCard({ entry, onSave, onDelete, highlighted }: MealEntr
         {(entry.vitalSourceTags.length > 0 || entry.otherTags.length > 0) ? (
           <View style={styles.tags}>
             {entry.vitalSourceTags.map((tag) => (
-              <NutrientSourceBadge key={tag.id} tag={tag} />
+              <NutrientSourceBadge key={tag.id} tag={tag} nudgeText />
             ))}
             {entry.otherTags.slice(0, 4).map((tag) => (
-              <StateBadge key={tag} label={tag} variant="gentle" />
+              <StateBadge key={tag} label={tag} variant="muted" nudgeText />
             ))}
           </View>
         ) : null}
-      </Card>
+        </Card>
+      </View>
 
       <AppModal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setEditing(false)}>
           <Pressable style={styles.modalCard} onPress={(event) => event.stopPropagation()}>
             <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
-              <ThemedText variant="title" style={styles.modalTitle}>
-                Edit meal
-              </ThemedText>
+              <View style={styles.modalHeader}>
+                <ThemedText variant="title" style={styles.modalTitle}>
+                  Edit meal
+                </ThemedText>
+                <Pressable
+                  onPress={() => setEditing(false)}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.closeButton, pressed && styles.closeButtonPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                >
+                  <SymbolView
+                    name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                    size={18}
+                    tintColor={colors.text}
+                  />
+                </Pressable>
+              </View>
 
               <ThemedText variant="caption" muted style={styles.fieldLabel}>
                 Meal type
@@ -212,14 +283,14 @@ export function MealEntryCard({ entry, onSave, onDelete, highlighted }: MealEntr
                     <Pressable
                       key={option}
                       onPress={() => setSlot(option)}
-                      style={[styles.slotChip, selected && styles.slotChipSelected]}
+                      style={[styles.fieldBox, selected && styles.fieldBoxSelected]}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
                     >
-                      <MealSlotIcon slot={option} size={16} color={selected ? colors.ctaText : colors.text} />
+                      <MealSlotIcon slot={option} size={18} color={selected ? colors.accent : colors.text} />
                       <ThemedText
-                        variant="caption"
-                        style={[styles.slotChipText, selected && styles.slotChipTextSelected]}
+                        variant="body"
+                        style={[styles.fieldBoxText, selected && styles.fieldBoxTextSelected]}
                       >
                         {MEAL_SLOT_LABELS[option]}
                       </ThemedText>
@@ -231,18 +302,20 @@ export function MealEntryCard({ entry, onSave, onDelete, highlighted }: MealEntr
               <ThemedText variant="caption" muted style={styles.fieldLabel}>
                 Time logged
               </ThemedText>
-              <TextInput
-                style={styles.input}
-                value={timeValue}
-                onChangeText={(value) => {
-                  setTimeValue(value);
-                  setTimeError(null);
-                }}
-                placeholder="08:30"
-                placeholderTextColor={colors.textLight}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
+              <View style={[styles.fieldBox, styles.timeFieldBox]}>
+                <TextInput
+                  style={[styles.input, styles.singleLineInput]}
+                  value={timeValue}
+                  onChangeText={(value) => {
+                    setTimeValue(value);
+                    setTimeError(null);
+                  }}
+                  placeholder="8:30 AM"
+                  placeholderTextColor={colors.textLight}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
               {timeError ? (
                 <ThemedText variant="caption" style={styles.errorText}>
                   {timeError}
@@ -252,20 +325,29 @@ export function MealEntryCard({ entry, onSave, onDelete, highlighted }: MealEntr
               <ThemedText variant="caption" muted style={styles.fieldLabel}>
                 Ingredients
               </ThemedText>
-              <TextInput
-                style={[styles.input, styles.ingredientsInput]}
-                value={ingredientsText}
-                onChangeText={setIngredientsText}
-                placeholder="Sourdough toast, avocado, eggs"
-                placeholderTextColor={colors.textLight}
-                multiline
-                textAlignVertical="top"
-              />
+              <View style={[styles.fieldBox, styles.multilineFieldBox]}>
+                <TextInput
+                  style={[styles.input, styles.ingredientsInput]}
+                  value={ingredientsText}
+                  onChangeText={setIngredientsText}
+                  placeholder="Sourdough toast, avocado, eggs"
+                  placeholderTextColor={colors.textLight}
+                  multiline
+                  textAlignVertical="top"
+                />
+              </View>
 
               <View style={styles.modalActions}>
-                <Button title="Save changes" onPress={handleSave} size="lg" />
-                <Button title="Cancel" variant="secondary" onPress={() => setEditing(false)} size="lg" />
-                <Button title="Delete log" variant="ghost" onPress={handleDelete} size="lg" titleStyle={styles.deleteText} />
+                {onSave ? <Button title="Save changes" onPress={handleSave} size="lg" /> : null}
+                {onDelete ? (
+                  <Button
+                    title="Delete log"
+                    variant="secondary"
+                    onPress={handleDelete}
+                    size="lg"
+                    titleStyle={styles.deleteText}
+                  />
+                ) : null}
               </View>
             </ScrollView>
           </Pressable>
@@ -276,47 +358,63 @@ export function MealEntryCard({ entry, onSave, onDelete, highlighted }: MealEntr
 }
 
 const styles = StyleSheet.create({
+  cardOuter: {
+    borderRadius: radius.xl,
+    borderCurve: 'continuous',
+    shadowColor: 'rgba(47, 47, 47, 0.1)',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 1,
+    shadowRadius: 14,
+    elevation: 5,
+  },
   card: {
     gap: spacing.sm,
     overflow: 'hidden',
     padding: 0,
-  },
-  cardHighlighted: {
-    borderColor: colors.accent,
-    borderWidth: 1.5,
+    paddingTop: 0,
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
   },
   thumbnail: {
     width: '100%',
     aspectRatio: 3 / 2,
+    marginTop: -9,
     backgroundColor: colors.surfaceWarm,
+    overflow: 'hidden',
+  },
+  thumbnailImage: {
+    ...StyleSheet.absoluteFillObject,
   },
   thumbnailPlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  metaRow: {
+  metaBlock: {
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+  },
+  metaBlockSolo: {
+    paddingBottom: spacing.md,
+  },
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
     gap: spacing.sm,
   },
-  metaLeft: {
+  mealTitle: {
     flex: 1,
-    gap: 2,
+    letterSpacing: -0.3,
   },
-  slotTitleRow: {
+  metaSubline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
-  slotLabel: {
-    letterSpacing: -0.2,
-    lineHeight: 20,
-  },
-  timeLabel: {
-    paddingLeft: 18 + spacing.xs,
+  metaSublineText: {
+    flex: 1,
   },
   editButton: {
     flexDirection: 'row',
@@ -332,14 +430,6 @@ const styles = StyleSheet.create({
   editLabel: {
     color: colors.text,
     fontWeight: '500',
-  },
-  description: {
-    fontFamily: fonts.display,
-    letterSpacing: -0.1,
-    paddingHorizontal: spacing.md,
-  },
-  descriptionSolo: {
-    paddingBottom: spacing.md,
   },
   expandTrigger: {
     alignSelf: 'flex-start',
@@ -376,7 +466,8 @@ const styles = StyleSheet.create({
   tags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xs,
+    columnGap: spacing.xs,
+    rowGap: spacing.xs + 2,
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.md,
   },
@@ -389,7 +480,8 @@ const styles = StyleSheet.create({
   modalCard: {
     maxHeight: '88%',
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.borderLight,
     overflow: 'hidden',
@@ -398,8 +490,25 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
-  modalTitle: {
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
     marginBottom: spacing.xs,
+  },
+  modalTitle: {
+    flex: 1,
+    letterSpacing: -0.3,
+  },
+  closeButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeButtonPressed: {
+    opacity: 0.85,
   },
   fieldLabel: {
     marginTop: spacing.sm,
@@ -408,41 +517,57 @@ const styles = StyleSheet.create({
   slotPicker: {
     gap: spacing.xs,
   },
-  slotChip: {
+  fieldBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    minHeight: EDIT_FIELD_HEIGHT,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: EDIT_FIELD_VERTICAL_PADDING,
+    backgroundColor: colors.background,
   },
-  slotChipSelected: {
-    backgroundColor: colors.surfaceBlush,
-    borderColor: colors.accentLight,
+  fieldBoxSelected: {
+    borderColor: colors.accent,
   },
-  slotChipText: {
+  fieldBoxText: {
     color: colors.text,
     fontWeight: '500',
   },
-  slotChipTextSelected: {
-    color: colors.text,
+  fieldBoxTextSelected: {
+    color: colors.accent,
+  },
+  multilineFieldBox: {
+    minHeight: EDIT_MULTILINE_MIN_HEIGHT,
+    alignItems: 'stretch',
+    paddingTop: EDIT_FIELD_VERTICAL_PADDING,
+    paddingBottom: EDIT_FIELD_VERTICAL_PADDING + 4,
+  },
+  timeFieldBox: {
+    paddingTop: EDIT_FIELD_VERTICAL_PADDING - 4,
+    paddingBottom: EDIT_FIELD_VERTICAL_PADDING + 4,
   },
   input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: spacing.sm + 2,
+    flex: 1,
     fontSize: 16,
+    lineHeight: EDIT_FIELD_LINE_HEIGHT,
     fontFamily: fonts.body,
     color: colors.text,
-    backgroundColor: colors.background,
+    padding: 0,
+    margin: 0,
+  },
+  singleLineInput: {
+    height: EDIT_FIELD_LINE_HEIGHT,
+    ...(Platform.OS === 'android' ? { includeFontPadding: false, textAlignVertical: 'center' } : null),
   },
   ingredientsInput: {
-    minHeight: 96,
+    minHeight: EDIT_MULTILINE_MIN_HEIGHT - EDIT_FIELD_VERTICAL_PADDING - (EDIT_FIELD_VERTICAL_PADDING + 4),
+    marginTop: -3,
+    textAlignVertical: 'top',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   errorText: {
     color: colors.errorText,

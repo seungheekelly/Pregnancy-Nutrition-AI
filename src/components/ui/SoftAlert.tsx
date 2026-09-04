@@ -1,8 +1,8 @@
+import { ThemedText } from '@/src/components/ui/ThemedText';
+import { colors, panel, spacing } from '@/src/constants/design';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
-import { colors, radius, spacing } from '@/src/constants/design';
-import { ThemedText } from '@/src/components/ui/ThemedText';
 
 interface SoftAlertProps {
   message: string;
@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     backgroundColor: colors.accentLight,
-    borderRadius: radius.md,
+    ...panel,
     padding: spacing.md,
     borderLeftWidth: 3,
     borderLeftColor: colors.accent,

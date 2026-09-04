@@ -2,15 +2,17 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { NativeLiquidGlass, type GlassTone } from '@/src/components/ui/native-liquid-glass';
 import { glassBorders, glassFills, glassRadius, glassShadows, glassSheen, spacing } from '@/src/constants/design-glass';
 
-export type GlassTone = 'light' | 'frost' | 'tinted' | 'dark';
+export type { GlassTone };
 
 interface GlassPanelProps {
   children?: React.ReactNode;
   tone?: GlassTone;
   intensity?: number;
   padded?: boolean;
+  showRim?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
 }
@@ -27,19 +29,18 @@ const webGlass =
     ? ({
         light: {
           boxShadow:
-            'inset 0 1px 0 rgba(255,255,255,0.7), inset 0 0 0 0.5px rgba(255,255,255,0.28), 0 18px 40px rgba(80,42,24,0.16)',
+            'inset 0 0 0 0.5px rgba(255,255,255,0.28), 0 18px 40px rgba(80,42,24,0.16)',
         },
         frost: {
           boxShadow:
-            'inset 0 1px 0 rgba(255,255,255,0.55), inset 0 0 0 0.5px rgba(255,255,255,0.2), 0 16px 36px rgba(80,42,24,0.14)',
+            'inset 0 0 0 0.5px rgba(255,255,255,0.2), 0 16px 36px rgba(80,42,24,0.14)',
         },
         tinted: {
-          boxShadow:
-            'inset 0 1px 0 rgba(255,236,224,0.7), 0 18px 40px rgba(80,42,24,0.16)',
+          boxShadow: '0 18px 40px rgba(80,42,24,0.16)',
         },
         dark: {
           boxShadow:
-            'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 0.5px rgba(255,255,255,0.12), 0 18px 36px rgba(8,24,36,0.28)',
+            'inset 0 0 0 0.5px rgba(255,255,255,0.12), 0 18px 36px rgba(8,24,36,0.28)',
         },
       } as const)
     : null;
@@ -49,9 +50,24 @@ export function GlassPanel({
   tone = 'light',
   intensity,
   padded = true,
+  showRim = false,
   style,
   contentStyle,
 }: GlassPanelProps) {
+  if (Platform.OS !== 'web') {
+    return (
+      <NativeLiquidGlass
+        tone={tone}
+        padded={padded}
+        showRim={showRim}
+        style={style}
+        contentStyle={contentStyle}
+      >
+        {children}
+      </NativeLiquidGlass>
+    );
+  }
+
   const blurIntensity = intensity ?? (tone === 'dark' ? 55 : 38);
 
   return (

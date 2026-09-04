@@ -223,6 +223,8 @@ export const libraryRecipes: Recommendation[] = [
     symptomTags: ['fatigue', 'mood-swings'],
     nutrients: [
       { label: 'Protein', amount: '~22 g' },
+      { label: 'Carbs', amount: '~28 g' },
+      { label: 'Fat', amount: '~18 g' },
       { label: 'Iron', amount: '~2 mg' },
       { label: 'Folate', amount: '~60 mcg' },
     ],

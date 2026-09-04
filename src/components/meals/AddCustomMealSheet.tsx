@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppModal } from '@/src/components/ui/AppModal';
+import { LogSheetHost } from '@/src/components/home/LogSheetHost';
+import { useLogSheetMotion } from '@/src/components/home/useLogSheetMotion';
 import { Button } from '@/src/components/ui/Button';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, fonts, layout, radius, shadows, spacing } from '@/src/constants/design';
+import { capsule, colors, fonts, layout, radius, shadows, spacing } from '@/src/constants/design';
 import { MEAL_SLOT_LABELS, MEAL_SLOT_OPTIONS, type MealSlot } from '@/src/features/meals/day-log';
 
 interface AddCustomMealSheetProps {
@@ -30,6 +31,7 @@ export function AddCustomMealSheet({ visible, slot, onAdd, onClose }: AddCustomM
   }, [visible, slot]);
 
   const canAdd = title.trim().length > 0;
+  const { presented, sheetStyle, backdropStyle } = useLogSheetMotion(visible);
 
   const submit = () => {
     if (!canAdd) return;
@@ -37,23 +39,26 @@ export function AddCustomMealSheet({ visible, slot, onAdd, onClose }: AddCustomM
   };
 
   return (
-    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <LogSheetHost visible={visible} presented={presented} onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
-        <Animated.View
-          entering={SlideInDown.springify().damping(18).stiffness(180)}
-          exiting={SlideOutDown.duration(220)}
-          style={[
-            styles.sheet,
-            {
-              marginTop: statusBarOffset + 10,
-              paddingBottom: Math.max(insets.bottom, spacing.md) + layout.bottomInsetExtra,
-            },
-          ]}
-        >
+        {presented ? (
+          <>
+            <Animated.View style={[styles.backdrop, backdropStyle]}>
+              <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.sheet,
+                {
+                  marginTop: statusBarOffset + 10,
+                  paddingBottom: Math.max(insets.bottom, spacing.md) + layout.bottomInsetExtra,
+                },
+                sheetStyle,
+              ]}
+            >
           <View style={styles.handle} />
           <ThemedText variant="title" style={styles.title}>
             {copy.curatedMeals.addCustomTitle}
@@ -100,9 +105,11 @@ export function AddCustomMealSheet({ visible, slot, onAdd, onClose }: AddCustomM
             disabled={!canAdd}
           />
           <Button title="Close" variant="ghost" onPress={onClose} />
-        </Animated.View>
+            </Animated.View>
+          </>
+        ) : null}
       </KeyboardAvoidingView>
-    </AppModal>
+    </LogSheetHost>
   );
 }
 
@@ -113,12 +120,13 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(89, 70, 61, 0.28)',
+    backgroundColor: 'rgba(47, 47, 47, 0.28)',
   },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     gap: spacing.sm,
@@ -158,9 +166,9 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   input: {
+    ...capsule,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sm,
     paddingVertical: spacing.sm + 4,
     paddingHorizontal: spacing.md,
     fontSize: 16,

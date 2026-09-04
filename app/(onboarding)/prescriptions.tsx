@@ -6,7 +6,7 @@ import { Screen } from '@/src/components/layout/Screen';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, radius, spacing } from '@/src/constants/design';
+import { capsule, colors, radius, spacing } from '@/src/constants/design';
 import { useOnboardingStore } from '@/src/features/onboarding/store';
 
 export default function PrescriptionsScreen() {
@@ -90,9 +90,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   input: {
+    ...capsule,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sm,
     padding: spacing.sm + 4,
     fontSize: 16,
     color: colors.text,
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   listItem: {
     padding: spacing.md,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
   },

@@ -1,4 +1,5 @@
 import type { LogSource, MealLog } from '@/src/types';
+import { parseNutrientValue } from '@/src/features/meals/nutrient-reference';
 
 export interface MealNutrientAmount {
   label: string;
@@ -39,6 +40,15 @@ const FOOD_PROFILES: FoodProfile[] = [
       { label: 'Fat', amount: '~2 g' },
     ],
     tags: ['gentle on the stomach', 'steady energy'],
+  },
+  {
+    keywords: ['tortilla', 'wrap', 'flatbread'],
+    nutrients: [
+      { label: 'Carbs', amount: '~24 g' },
+      { label: 'Protein', amount: '~4 g' },
+      { label: 'Fat', amount: '~3 g' },
+    ],
+    tags: ['steady energy'],
   },
   {
     keywords: ['orange', 'citrus'],
@@ -183,13 +193,24 @@ function matchesFood(item: string, keywords: string[]): boolean {
 }
 
 function mergeNutrients(existing: MealNutrientAmount[], incoming: MealNutrientAmount[]): MealNutrientAmount[] {
-  const merged = [...existing];
+  const merged = existing.map((entry) => ({ ...entry }));
+
   for (const nutrient of incoming) {
     const found = merged.find((entry) => entry.label === nutrient.label);
     if (!found) {
       merged.push({ ...nutrient });
+      continue;
+    }
+
+    const existingParsed = parseNutrientValue(found.amount, found.label);
+    const incomingParsed = parseNutrientValue(nutrient.amount, nutrient.label);
+    if (existingParsed && incomingParsed && existingParsed.unit === incomingParsed.unit) {
+      const total = existingParsed.value + incomingParsed.value;
+      const rounded = total < 10 ? Math.round(total * 10) / 10 : Math.round(total);
+      found.amount = `~${rounded} ${existingParsed.unit}`;
     }
   }
+
   return merged;
 }
 
@@ -223,6 +244,15 @@ export function buildMealInsight(log: MealLog): MealInsight {
 
   if (log.symptomNotes?.toLowerCase().includes('nausea')) {
     tags.unshift('nausea-friendly');
+  }
+
+  if (log.fdcNutrients?.length) {
+    return {
+      description,
+      sourceLabel: 'USDA FoodData Central',
+      nutrients: log.fdcNutrients,
+      tags: [...new Set(tags)],
+    };
   }
 
   if (log.macros) {

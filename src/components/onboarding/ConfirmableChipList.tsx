@@ -68,10 +68,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     borderWidth: 1,
     paddingLeft: spacing.md,
     paddingRight: spacing.sm,
+    minHeight: 48,
     paddingVertical: spacing.sm,
     backgroundColor: colors.surface,
   },

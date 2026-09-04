@@ -120,10 +120,14 @@ export interface MealLog {
   mealSlot?: MealSlot;
   /** Optional photo URI/data URI for the nutrition calendar thumbnail. */
   imageUri?: string;
+  /** Catalog recipe this log came from (planner / saved meals). */
+  recipeId?: string;
   /** Macro estimate from photo scan (preferred over keyword stubs when present). */
   macros?: MealMacros;
   /** Label or scan serving count used when logging (macros are stored scaled). */
   servingCount?: number;
+  /** USDA FoodData Central nutrient lines for this log. */
+  fdcNutrients?: Array<{ label: string; amount: string }>;
 }
 
 export interface RecipeNutrient {
@@ -201,10 +205,41 @@ export interface HydrationLogEntry {
   source: HydrationLogSource;
 }
 
+export type SupportCircleRelationship =
+  | 'partner'
+  | 'parent'
+  | 'sibling'
+  | 'friend'
+  | 'other';
+
+export type SupportCircleFeatureId = 'meals' | 'mealPlan' | 'hydration' | 'symptoms';
+
+/** Hidden from this person, view-only, or they can make changes. */
+export type SupportCircleAccessLevel = 'hidden' | 'view' | 'edit';
+
+export type SupportCircleFeatureAccess = Record<SupportCircleFeatureId, SupportCircleAccessLevel>;
+
+export type SupportCircleMemberStatus = 'pending' | 'accepted';
+
+export interface SupportCircleMember {
+  id: string;
+  name: string;
+  relationship: SupportCircleRelationship;
+  customRelationship?: string;
+  inviteCode: string;
+  invitedAt: string;
+  /** Pending invites stay off the circle list until they open companion view. */
+  status?: SupportCircleMemberStatus;
+  acceptedAt?: string;
+  access: SupportCircleFeatureAccess;
+}
+
 export interface AppSettings {
   hydrationReminderEnabled: boolean;
   goodEnoughModeEnabled: boolean;
   partnerModeEnabled: boolean;
+  /** People invited to a companion view, with per-person visibility and edit access. */
+  supportCircle?: SupportCircleMember[];
   onboardingComplete: boolean;
   displayName?: string;
   firstName?: string;
@@ -226,6 +261,8 @@ export interface AppSettings {
   hydrationIntakeMl?: Record<string, number>;
   /** Date-keyed hydration log entries (YYYY-MM-DD). */
   hydrationLogs?: Record<string, HydrationLogEntry[]>;
+  /** Chosen daily water goal in ml. Falls back to DAILY_HYDRATION_TARGET_ML when unset. */
+  hydrationTargetMl?: number;
   /** Date-keyed planned recipes (YYYY-MM-DD). */
   mealPlans?: Record<string, MealPlanItem[]>;
   /** Meals saved to reuse on any day. */

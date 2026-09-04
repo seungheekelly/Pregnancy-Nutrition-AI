@@ -78,7 +78,8 @@ const styles = StyleSheet.create({
   infoBubble: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.xl,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,

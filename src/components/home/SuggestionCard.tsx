@@ -1,12 +1,11 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Image, type ImageSource } from 'expo-image';
-import { router } from 'expo-router';
+import { useAppRouter } from '@/src/lib/app-router';
 
-import { ProgressiveDisclosure } from '@/src/components/layout/ProgressiveDisclosure';
 import { Card } from '@/src/components/ui/Card';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, radius, spacing } from '@/src/constants/design';
-import { getSuggestionMockup, useSuggestionImage } from '@/src/features/recommendations/food-image';
+import { getCatalogFoodPhoto, getSuggestionMockup, useSuggestionImage } from '@/src/features/recommendations/food-image';
 import { getConvexClient } from '@/src/lib/convex/client';
 import type { Recommendation } from '@/src/types';
 
@@ -17,12 +16,13 @@ interface SuggestionCardProps {
 }
 
 export function SuggestionCard({ recommendation, label, featured = false }: SuggestionCardProps) {
+  const { push } = useAppRouter();
   return (
     <Card
       variant="glass"
       style={styles.card}
       onPress={() =>
-        router.push({
+        push({
           pathname: '/recipe/[id]',
           params: recommendation.contextNeed
             ? { id: recommendation.id, for: recommendation.contextNeed }
@@ -31,7 +31,11 @@ export function SuggestionCard({ recommendation, label, featured = false }: Sugg
       }
     >
       <View style={[styles.row, !featured && styles.rowCompact]}>
-        <SuggestionPhoto recommendation={recommendation} size={featured ? 112 : 84} />
+        <SuggestionPhoto
+          recommendation={recommendation}
+          size={featured ? 112 : 84}
+          bundled={featured}
+        />
         <View style={styles.copy}>
           {label ? (
             <ThemedText variant="labelCaps" muted>
@@ -42,13 +46,6 @@ export function SuggestionCard({ recommendation, label, featured = false }: Sugg
           <ThemedText variant="bodySmall" muted>
             {recommendation.description}
           </ThemedText>
-          {featured ? (
-            <ProgressiveDisclosure
-              summary="Why this suggestion?"
-              details={recommendation.plainLanguageWhy}
-              citationIds={recommendation.citationIds}
-            />
-          ) : null}
         </View>
       </View>
     </Card>
@@ -60,19 +57,40 @@ export function SuggestionPhoto({
   size,
   variant = 'thumb',
   fill = false,
+  cornerRadius,
+  bundled = false,
 }: {
   recommendation: Recommendation;
   size?: number;
   variant?: 'thumb' | 'hero';
   fill?: boolean;
+  cornerRadius?: number;
+  bundled?: boolean;
 }) {
   const thumbSize = fill ? undefined : size ?? (variant === 'hero' ? undefined : 84);
-  const mockup = getSuggestionMockup(recommendation.id);
+  const mockup = bundled
+    ? getCatalogFoodPhoto(recommendation)
+    : getSuggestionMockup(recommendation.id);
   if (mockup) {
-    return <SuggestionPhotoFrame variant={variant} size={thumbSize} fill={fill} source={mockup} />;
+    return (
+      <SuggestionPhotoFrame
+        variant={variant}
+        size={thumbSize}
+        fill={fill}
+        source={mockup}
+        cornerRadius={cornerRadius}
+      />
+    );
   }
-  if (!getConvexClient()) {
-    return <SuggestionPhotoFrame variant={variant} size={thumbSize} fill={fill} />;
+  if (bundled || !getConvexClient()) {
+    return (
+      <SuggestionPhotoFrame
+        variant={variant}
+        size={thumbSize}
+        fill={fill}
+        cornerRadius={cornerRadius}
+      />
+    );
   }
   return (
     <SuggestionPhotoConnected
@@ -80,6 +98,7 @@ export function SuggestionPhoto({
       variant={variant}
       size={thumbSize}
       fill={fill}
+      cornerRadius={cornerRadius}
     />
   );
 }
@@ -89,11 +108,13 @@ function SuggestionPhotoConnected({
   size,
   variant,
   fill = false,
+  cornerRadius,
 }: {
   recommendation: Recommendation;
   size?: number;
   variant: 'thumb' | 'hero';
   fill?: boolean;
+  cornerRadius?: number;
 }) {
   const image = useSuggestionImage(recommendation);
   return (
@@ -103,6 +124,7 @@ function SuggestionPhotoConnected({
       fill={fill}
       url={image.url}
       loading={image.loading}
+      cornerRadius={cornerRadius}
     />
   );
 }
@@ -114,6 +136,7 @@ function SuggestionPhotoFrame({
   loading = false,
   variant = 'thumb',
   fill = false,
+  cornerRadius,
 }: {
   size?: number;
   source?: ImageSource | null;
@@ -121,6 +144,7 @@ function SuggestionPhotoFrame({
   loading?: boolean;
   variant?: 'thumb' | 'hero';
   fill?: boolean;
+  cornerRadius?: number;
 }) {
   const imageSource = source ?? (url ? { uri: url } : null);
   const isHero = variant === 'hero';
@@ -130,6 +154,7 @@ function SuggestionPhotoFrame({
       style={[
         styles.imageWrap,
         isHero ? styles.heroWrap : fill ? styles.fillWrap : size ? { width: size, height: size } : null,
+        cornerRadius != null && !isHero && !fill ? { borderRadius: cornerRadius } : null,
       ]}
     >
       {imageSource ? (
@@ -146,6 +171,8 @@ function SuggestionPhotoFrame({
 const styles = StyleSheet.create({
   card: {
     padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   row: {
     flexDirection: 'row',
@@ -156,7 +183,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   imageWrap: {
-    borderRadius: radius.md,
+    position: 'relative',
+    borderRadius: radius.xl,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     backgroundColor: colors.surfaceWarm,
     flexShrink: 0,
@@ -167,8 +196,7 @@ const styles = StyleSheet.create({
     borderRadius: 0,
   },
   fillWrap: {
-    width: '100%',
-    height: '100%',
+    ...StyleSheet.absoluteFillObject,
     borderRadius: 0,
   },
   image: {

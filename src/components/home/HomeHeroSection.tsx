@@ -1,10 +1,10 @@
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { WeekFlowerIcon } from '@/src/components/home/WeekFlowerIcon';
+import { HeroBlushGlow } from '@/src/components/home/HeroBlushGlow';
 import { DisplayNumber } from '@/src/components/ui/DisplayNumber';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, fonts, palette, radius, spacing } from '@/src/constants/design';
+import { colors, fonts, radius, spacing } from '@/src/constants/design';
 import { trimesterLabel } from '@/src/features/onboarding/pregnancy-dates';
 import { getScreenTopPadding } from '@/src/lib/layout-insets';
 import type { Trimester } from '@/src/types';
@@ -13,52 +13,35 @@ interface HomeHeroSectionProps {
   greeting: string;
   weekOfPregnancy: number;
   trimester: Trimester;
+  companion?: boolean;
 }
 
-export function HomeHeroSection({ greeting, weekOfPregnancy, trimester }: HomeHeroSectionProps) {
-  const { width: screenWidth } = useWindowDimensions();
+export function HomeHeroSection({
+  greeting,
+  weekOfPregnancy,
+  trimester,
+  companion = false,
+}: HomeHeroSectionProps) {
   const insets = useSafeAreaInsets();
-  const topPad = getScreenTopPadding(insets.top);
-  const circleSize = screenWidth * 1.04;
+  const topPad = Math.max(0, getScreenTopPadding(insets.top) - spacing.sm);
 
   return (
     <View style={[styles.hero, { paddingTop: topPad }]}>
-      <View pointerEvents="none" style={styles.backdrop}>
-        <View style={[styles.topFill, { height: topPad + spacing.lg }]} />
-        <View
-          style={[
-            styles.arc,
-            {
-              width: circleSize,
-              height: circleSize,
-              borderRadius: circleSize / 2,
-              marginLeft: -circleSize / 2,
-            },
-          ]}
-        />
-      </View>
+      <HeroBlushGlow variant={companion ? 'companion' : 'blush'} style={styles.glow} />
 
       <View style={styles.content}>
-        <ThemedText style={styles.greeting}>{greeting}</ThemedText>
+        <ThemedText variant="title" style={styles.greeting}>{greeting}</ThemedText>
 
         <View style={styles.phaseBlock}>
-          <View style={styles.weekRow}>
-            <View style={styles.flower}>
-              <WeekFlowerIcon size={24} color={palette.sand} />
-            </View>
-            <View style={styles.weekBlock}>
-              <ThemedText variant="labelCaps" style={styles.weekLabel}>
-                Week
-              </ThemedText>
-              <DisplayNumber value={weekOfPregnancy} style={styles.weekNumber} />
-            </View>
-            <View style={styles.flower}>
-              <WeekFlowerIcon size={24} color={palette.sand} />
-            </View>
+          <View style={styles.weekBlock}>
+            <ThemedText variant="sectionLabel" style={styles.weekLabel}>
+              Week
+            </ThemedText>
+            <DisplayNumber value={weekOfPregnancy} style={styles.weekNumber} />
           </View>
 
           <View style={styles.trimesterTag}>
-            <ThemedText variant="labelCaps" style={styles.trimesterTagText}>
+            <ThemedText variant="sectionLabel" style={styles.trimesterTagText}>
               {trimesterLabel(trimester)}
             </ThemedText>
           </View>
@@ -72,25 +55,17 @@ const styles = StyleSheet.create({
   hero: {
     marginHorizontal: -spacing.md,
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.lg,
-    overflow: 'hidden',
+    paddingBottom: spacing.md + 8,
+    overflow: 'visible',
     position: 'relative',
+    backgroundColor: colors.surface,
   },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  topFill: {
+  glow: {
     position: 'absolute',
-    top: 0,
     left: 0,
     right: 0,
-    backgroundColor: palette.blush,
-  },
-  arc: {
-    position: 'absolute',
-    left: '50%',
-    bottom: 0,
-    backgroundColor: palette.blush,
+    top: 0,
+    bottom: -120,
   },
   content: {
     zIndex: 1,
@@ -99,12 +74,10 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   greeting: {
-    fontSize: 24,
-    lineHeight: 30,
     letterSpacing: -0.3,
     fontFamily: fonts.body,
     fontWeight: '400',
-    color: colors.text,
+    color: '#FFFFFF',
     textAlign: 'center',
   },
   phaseBlock: {
@@ -112,27 +85,18 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     width: '100%',
   },
-  weekRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xxl,
-  },
   weekBlock: {
     alignItems: 'center',
     gap: 0,
     minWidth: 96,
     paddingHorizontal: spacing.sm,
   },
-  flower: {
-    opacity: 0.95,
-    alignSelf: 'center',
-  },
   weekLabel: {
-    fontSize: 15,
-    lineHeight: 16,
-    color: colors.textLight,
-    letterSpacing: 1.4,
+    color: '#FFFFFF',
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: fonts.bodyBold,
+    fontWeight: '700',
     textAlign: 'center',
   },
   weekNumber: {
@@ -140,19 +104,24 @@ const styles = StyleSheet.create({
     lineHeight: 72,
     letterSpacing: -3,
     marginTop: -2,
+    color: '#FFFFFF',
   },
   trimesterTag: {
     alignSelf: 'center',
     backgroundColor: colors.surface,
-    paddingVertical: spacing.xs,
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
     borderRadius: radius.full,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.borderLight,
     marginTop: -2,
   },
   trimesterTagText: {
-    color: palette.taupe,
+    color: '#E94B69',
+    fontFamily: fonts.bodyBold,
+    fontWeight: '700',
     letterSpacing: 0.3,
     textAlign: 'center',
   },

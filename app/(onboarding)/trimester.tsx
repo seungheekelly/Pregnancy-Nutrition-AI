@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   },
   option: {
     padding: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -108,7 +108,8 @@ const styles = StyleSheet.create({
   },
   weekChip: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.border,

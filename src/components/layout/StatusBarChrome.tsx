@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { layout } from '@/src/constants/design';
+import { useCameraNavStore } from '@/src/features/meals/camera-nav';
 
 const STATUS_FG = '#000000';
 const STATUS_BORDER = 'rgba(0, 0, 0, 0.8)';
@@ -49,6 +50,7 @@ function StatusIcon({ ios, android, web }: { ios: string; android: string; web: 
 /** iOS-style status bar for web preview — native devices use the OS status bar. */
 export function StatusBarChrome() {
   const [timeLabel, setTimeLabel] = useState(() => formatStatusTime(new Date()));
+  const libraryPickerOpen = useCameraNavStore((s) => s.libraryPickerOpen);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -59,12 +61,19 @@ export function StatusBarChrome() {
     return () => clearInterval(id);
   }, []);
 
-  if (Platform.OS !== 'web') return null;
+  if (Platform.OS !== 'web' || libraryPickerOpen) return null;
 
   return (
-    <View style={styles.bar} pointerEvents="none" aria-hidden>
-      <Text style={styles.time}>{timeLabel}</Text>
-      <View style={styles.trailing}>
+    <View
+      nativeID="preview-status-bar"
+      style={styles.bar}
+      pointerEvents="none"
+      aria-hidden
+    >
+      <Text style={styles.time} pointerEvents="none">
+        {timeLabel}
+      </Text>
+      <View style={styles.trailing} pointerEvents="none">
         <CellularBars />
         <StatusIcon ios="wifi" android="wifi" web="wifi" />
         <BatteryIcon />
@@ -80,7 +89,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: layout.statusBarHeight,
-    zIndex: 300,
+    zIndex: 8,
+    pointerEvents: 'none',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

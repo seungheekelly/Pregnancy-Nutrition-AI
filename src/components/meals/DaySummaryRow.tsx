@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { Card } from '@/src/components/ui/Card';
+import { DisplayNumber } from '@/src/components/ui/DisplayNumber';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, spacing } from '@/src/constants/design';
 import { formatNutrientLine } from '@/src/features/meals/nutrient-analysis';
@@ -26,8 +27,9 @@ export function DaySummaryRow({ mealCount, loggedNutrients }: DaySummaryRowProps
         <ThemedText variant="caption" muted>
           Meals logged
         </ThemedText>
-        <ThemedText variant="subtitle" style={styles.stat}>
-          {mealCount} {mealCount === 1 ? 'meal' : 'meals'}
+        <DisplayNumber value={mealCount} variant="lg" style={styles.stat} />
+        <ThemedText variant="bodySmall">
+          {mealCount === 1 ? 'meal' : 'meals'}
         </ThemedText>
       </Card>
 

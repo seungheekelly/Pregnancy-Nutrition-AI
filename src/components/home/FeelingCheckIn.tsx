@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FeelingFaceIcon } from '@/src/components/home/FeelingFaceIcon';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, spacing } from '@/src/constants/design';
+import { colors, radius, spacing } from '@/src/constants/design';
 import { FEELING_OPTIONS } from '@/src/features/home/check-in-constants';
 import type { DailyFeeling } from '@/src/types';
 
@@ -94,11 +94,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     paddingVertical: spacing.sm + 2,
-    borderRadius: 16,
+    minHeight: 48,
+    borderRadius: radius.full,
+    borderCurve: 'continuous',
   },
   optionCompact: {
     paddingVertical: spacing.sm,
-    borderRadius: 12,
+    borderRadius: radius.full,
+    borderCurve: 'continuous',
     minWidth: 0,
   },
   optionSelected: {

@@ -9,13 +9,18 @@ import { Button } from '@/src/components/ui/Button';
 import { RouteLink } from '@/src/components/ui/RouteLink';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, spacing } from '@/src/constants/design';
-import { getAccountEmail, hasAccount, signIn } from '@/src/features/auth/service';
+import { colors, fonts, spacing } from '@/src/constants/design';
+import { hasAccount, signIn } from '@/src/features/auth/service';
+import { useCompanionModeStore } from '@/src/features/support-circle/mode';
+import { redeemCompanionInvite, restoreCompanionSession } from '@/src/features/support-circle/remote';
+import { normalizeInviteCode } from '@/src/features/support-circle/service';
 import { isOnboardingComplete } from '@/src/lib/storage/secure';
 
 export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [needsInviteCode, setNeedsInviteCode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,24 +32,44 @@ export default function SignInScreen() {
       setError('Please enter your email and password.');
       return;
     }
+    if (needsInviteCode && !/^\d{6}$/.test(inviteCode)) {
+      setError('Enter the 6-digit invitation code from your message.');
+      return;
+    }
 
     setLoading(true);
     try {
       const accountExists = await hasAccount();
-      if (!accountExists) {
-        setError('No account found on this device. Create one to get started.');
+      const role = await signIn(trimmedEmail, password);
+      if (!role) {
+        setError(
+          accountExists ? 'Incorrect email or password.' : 'No account found for that email. Create one to get started.'
+        );
+        return;
+      }
+      if (role === 'companion') {
+        let session = await restoreCompanionSession();
+        if (!session && /^\d{6}$/.test(inviteCode)) {
+          const redeemed = await redeemCompanionInvite(inviteCode, null);
+          if (!redeemed.ok) {
+            setNeedsInviteCode(true);
+            setError(redeemed.message);
+            return;
+          }
+          session = redeemed.session;
+        }
+        if (session) {
+          await useCompanionModeStore.getState().hydrate('/companion');
+          router.replace('/companion');
+          return;
+        }
+        setNeedsInviteCode(true);
+        setError('Enter the 6-digit invite code from your message to open her dashboard.');
         return;
       }
 
-      const storedEmail = await getAccountEmail();
-      const ok = await signIn(trimmedEmail, password);
-      if (!ok) {
-        setError('Incorrect email or password.');
-        return;
-      }
-
-      void storedEmail;
       const complete = await isOnboardingComplete();
+      await useCompanionModeStore.getState().hydrate('/');
       if (complete) {
         router.replace('/(tabs)');
       } else {
@@ -80,6 +105,26 @@ export default function SignInScreen() {
             secureTextEntry
             autoComplete="current-password"
           />
+          {needsInviteCode ? (
+            <View style={styles.invite}>
+              <ThemedText variant="bodySmall" muted>
+                {copy.onboarding.createAccountInviteCode}
+              </ThemedText>
+              <TextInput
+                value={inviteCode}
+                onChangeText={(value) => setInviteCode(normalizeInviteCode(value).slice(0, 6))}
+                placeholder="000000"
+                placeholderTextColor={colors.textLight}
+                keyboardType="number-pad"
+                inputMode="numeric"
+                maxLength={6}
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                style={[onboardingFieldStyles.input, styles.codeInput]}
+                accessibilityLabel="Six-digit invitation code"
+              />
+            </View>
+          ) : null}
         </View>
 
         {error ? (
@@ -115,5 +160,16 @@ const styles = StyleSheet.create({
   form: {
     gap: spacing.sm,
     marginTop: spacing.xs,
+  },
+  invite: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  codeInput: {
+    letterSpacing: 8,
+    textAlign: 'center',
+    fontSize: 24,
+    lineHeight: 32,
+    fontFamily: fonts.display,
   },
 });

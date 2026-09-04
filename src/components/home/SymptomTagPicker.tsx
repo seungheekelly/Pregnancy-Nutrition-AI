@@ -80,7 +80,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    minHeight: 48,
     borderRadius: radius.full,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -108,7 +110,9 @@ const styles = StyleSheet.create({
   doneButton: {
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
+    minHeight: 48,
     borderRadius: radius.full,
+    borderCurve: 'continuous',
     backgroundColor: colors.cta,
   },
   doneDisabled: {

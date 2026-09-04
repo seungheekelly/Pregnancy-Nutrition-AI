@@ -1,9 +1,18 @@
+import { Image, type ImageSource } from 'expo-image';
 import { Platform, ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
+import { ScrollViewMarker } from 'react-native-screens/experimental';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GradientBackground } from '@/src/components/ui/GradientBackground';
 import { gradients, layout, spacing } from '@/src/constants/design';
 import { getScreenTopPadding, getTabBarScrollPadding } from '@/src/lib/layout-insets';
+
+const HIDDEN_SCROLL_EDGES = {
+  top: 'hidden',
+  bottom: 'hidden',
+  left: 'hidden',
+  right: 'hidden',
+} as const;
 
 type GradientVariant = keyof typeof gradients;
 
@@ -19,6 +28,8 @@ interface ScreenProps extends ViewProps {
   gradientVariant?: GradientVariant;
   /** Solid background color — skips gradient when set */
   backgroundColor?: string;
+  /** Full-bleed image behind content — skips gradient when set */
+  backgroundSource?: ImageSource;
   /** Show the vertical scroll indicator (hidden by default) */
   showScrollIndicator?: boolean;
 }
@@ -32,6 +43,7 @@ export function Screen({
   edgeToEdgeTop = false,
   gradientVariant = 'screen',
   backgroundColor,
+  backgroundSource,
   showScrollIndicator = false,
   style,
   ...props
@@ -42,41 +54,57 @@ export function Screen({
     : stackHeader
       ? spacing.sm
       : getScreenTopPadding(insets.top);
-  const scrollBottomPad = tabBarInset
+  const scrollBottomPad = (tabBarInset
     ? getTabBarScrollPadding(insets.bottom)
-    : insets.bottom + layout.bottomInsetExtra + spacing.md;
+    : insets.bottom + layout.bottomInsetExtra + spacing.md) + (__DEV__ ? 56 : 0);
 
-  const background = backgroundColor ? (
+  const background = backgroundSource ? (
+    <Image
+      source={backgroundSource}
+      style={styles.backgroundImage}
+      contentFit="cover"
+      accessibilityIgnoresInvertColors
+    />
+  ) : backgroundColor ? (
     <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
   ) : (
     <GradientBackground variant={gradientVariant} />
   );
 
   if (scroll) {
+    const scrollView = (
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          padded && styles.padded,
+          { flexGrow: 1, paddingTop: topPad, paddingBottom: scrollBottomPad },
+        ]}
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        alwaysBounceVertical
+        showsVerticalScrollIndicator={showScrollIndicator}
+        persistentScrollbar={showScrollIndicator}
+        {...(Platform.OS === 'web' && showScrollIndicator
+          ? ({ scrollbarWidth: 'thin', className: 'thin-scrollbar' } as object)
+          : {})}
+      >
+        <View style={[styles.content, style]} {...props}>
+          {children}
+        </View>
+      </ScrollView>
+    );
+
     return (
       <View style={styles.container}>
         {background}
-        <ScrollView
-          style={[
-            styles.scroll,
-            showScrollIndicator && Platform.OS === 'web'
-              ? ({ scrollbarWidth: 'thin' } as object)
-              : null,
-          ]}
-          contentContainerStyle={[
-            padded && styles.padded,
-            { paddingTop: topPad, paddingBottom: scrollBottomPad },
-          ]}
-          showsVerticalScrollIndicator={showScrollIndicator}
-          persistentScrollbar={showScrollIndicator}
-          {...(Platform.OS === 'web' && showScrollIndicator
-            ? { className: 'thin-scrollbar' }
-            : {})}
-        >
-          <View style={[styles.content, style]} {...props}>
-            {children}
-          </View>
-        </ScrollView>
+        {Platform.OS === 'web' ? (
+          scrollView
+        ) : (
+          <ScrollViewMarker style={styles.scroll} scrollEdgeEffects={HIDDEN_SCROLL_EDGES}>
+            {scrollView}
+          </ScrollViewMarker>
+        )}
       </View>
     );
   }
@@ -112,5 +140,9 @@ const styles = StyleSheet.create({
   },
   padded: {
     paddingHorizontal: spacing.md,
+  },
+  backgroundImage: {
+    ...StyleSheet.absoluteFill,
+    pointerEvents: 'none',
   },
 });

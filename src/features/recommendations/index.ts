@@ -9,6 +9,8 @@ export {
 } from '@/src/features/recommendations/service';
 export {
   buildSuggestionImagePrompt,
+  catalogFoodIdForNeed,
+  getCatalogFoodPhoto,
   getSuggestionMockup,
   suggestionImageCacheKey,
   useSuggestionImage,

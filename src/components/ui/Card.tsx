@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
 
-import { colors, gradients, radius, shadows, spacing } from '@/src/constants/design';
+import { NativeLiquidGlass } from '@/src/components/ui/native-liquid-glass';
+import { colors, gradients, panel, radius, shadows, spacing } from '@/src/constants/design';
 
 interface CardProps extends ViewProps {
   onPress?: () => void;
@@ -25,6 +26,15 @@ export function Card({ children, onPress, variant = 'default', style, ...props }
         ]}
         {...(onPress ? undefined : props)}
       >
+        {variant === 'glass' ? (
+          <NativeLiquidGlass
+            tone="frost"
+            cornerRadius={radius.xl}
+            padded={false}
+            style={styles.glassFill}
+            contentStyle={styles.glassFillInner}
+          />
+        ) : null}
         {children}
       </View>
     );
@@ -33,7 +43,7 @@ export function Card({ children, onPress, variant = 'default', style, ...props }
     return (
       <Pressable
         onPress={onPress}
-        style={({ pressed }) => pressed && styles.pressed}
+        style={({ pressed }) => [styles.pressable, pressed && styles.pressed]}
         accessibilityRole="button"
         {...props}
       >
@@ -48,10 +58,11 @@ export function Card({ children, onPress, variant = 'default', style, ...props }
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    ...panel,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: colors.borderLight,
+    overflow: 'hidden',
     ...shadows.card,
   },
   hero: {
@@ -67,8 +78,21 @@ const styles = StyleSheet.create({
     borderColor: colors.borderLight,
   },
   glass: {
-    backgroundColor: colors.glass,
-    borderColor: colors.glassBorder,
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+  },
+  glassFill: {
+    ...StyleSheet.absoluteFillObject,
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
+    pointerEvents: 'none',
+  },
+  glassFillInner: {
+    flex: 1,
+  },
+  pressable: {
+    ...panel,
   },
   pressed: {
     opacity: 0.94,

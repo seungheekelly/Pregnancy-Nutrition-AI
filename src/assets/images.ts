@@ -1,5 +1,15 @@
-export const landingBackground = require('../../assets/images/landing background.jpg');
+export const landingBackground = require('../../assets/images/landing background NEW.png');
+export const aiChatBackground = require('../../assets/images/AI chat bg new.png');
 export const mealPlannerThumb5 = require('../../assets/images/meal-planner-thumb5.jpg');
+export const mealPlannerArt = require('../../assets/images/meal planner.png');
+export const recipeThumbnail = require('../../assets/images/recipe-thumbnail-new.png');
+export const glassTestCity = require('../../assets/images/glass-test-city.png');
+export const heroGlowBlob = require('../../assets/images/hero-glow-blob.png');
+export const heroGlowBlobC = require('../../assets/images/hero-glow-blob C.png');
+export const heroGlowBlobL3 = require('../../assets/images/hero-glow-blob L3.png');
+export const cameraButton = require('../../assets/images/camera button.png');
+export const quoteOpen = require('../../assets/images/quote-open.png');
+export const quoteClose = require('../../assets/images/quote-close.png');
 
 /** Bundled photos for meal cards (used while generated images are quota-limited). */
 export const suggestionMockups = {

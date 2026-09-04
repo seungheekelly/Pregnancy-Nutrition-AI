@@ -1,49 +1,67 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LogSheetHost } from '@/src/components/home/LogSheetHost';
 import { SymptomIcon } from '@/src/components/home/SymptomIcon';
-import { AppModal } from '@/src/components/ui/AppModal';
+import { LOG_SHEET_TOP_OFFSET, useLogSheetMotion } from '@/src/components/home/useLogSheetMotion';
+import { SettingsGroup, SettingsRow } from '@/src/components/profile/SettingsList';
 import { Button } from '@/src/components/ui/Button';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, fonts, layout, radius, shadows, spacing } from '@/src/constants/design';
+import { capsule, colors, fonts, layout, radius, spacing } from '@/src/constants/design';
 import {
-  SYMPTOM_SEVERITY_OPTIONS,
-  SYMPTOM_SEVERITY_THEME,
-  SYMPTOM_TAG_OPTIONS,
-  formatSymptomLabel,
-  formatSymptomLogTime,
-  getSymptomOption,
+    SYMPTOM_SEVERITY_OPTIONS,
+    SYMPTOM_SEVERITY_THEME,
+    SYMPTOM_TAG_OPTIONS,
+    formatSymptomHistoryDay,
+    formatSymptomLabel,
+    formatSymptomLogTime,
+    getSymptomOption,
+    type SymptomDayTotal,
 } from '@/src/features/home/check-in-constants';
 import type { CheckInSymptomEntry, CheckInSymptomTag, SymptomLogDraft, SymptomSeverity } from '@/src/types';
+
+const HISTORY_ICON = { ios: 'clock.arrow.circlepath', android: 'history', web: 'history' } as const;
+const HISTORY_FILL = '#E8B4C4';
+const SYMPTOM_GLYPH = '#2F2F2F';
+const SYMPTOM_HIGHLIGHT = '#D7F1DB';
+const SYMPTOM_HIGHLIGHT_PRESSED = '#EDF9EF';
 
 interface SymptomLogSheetProps {
   visible: boolean;
   logs: CheckInSymptomEntry[];
+  history: SymptomDayTotal[];
   onLog: (draft: SymptomLogDraft) => void;
   onDelete: (entryId: string) => void;
   onClose: () => void;
   submitting?: boolean;
+  readOnly?: boolean;
+  /** Mom's first name, shown to a companion viewing her logs. */
+  ownerName?: string;
 }
 
 export function SymptomLogSheet({
   visible,
   logs,
+  history,
   onLog,
   onDelete,
   onClose,
   submitting,
+  readOnly = false,
+  ownerName,
 }: SymptomLogSheetProps) {
   const insets = useSafeAreaInsets();
-  const statusBarOffset = Platform.OS === 'web' ? layout.statusBarHeight : insets.top;
+  const { presented, sheetStyle, backdropStyle } = useLogSheetMotion(visible);
   const [selectedTag, setSelectedTag] = useState<CheckInSymptomTag | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [severity, setSeverity] = useState<SymptomSeverity>('moderate');
   const [note, setNote] = useState('');
   const [customLabel, setCustomLabel] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -54,10 +72,16 @@ export function SymptomLogSheet({
     setCustomLabel('');
   }, [visible]);
 
+  useEffect(() => {
+    if (visible) return;
+    setHistoryOpen(false);
+  }, [visible]);
+
   const orderedLogs = useMemo(
     () => [...logs].sort((a, b) => (b.loggedAt || '').localeCompare(a.loggedAt || '')),
     [logs]
   );
+  const historyMax = Math.max(1, ...history.map((day) => day.count));
 
   const selectedOption = selectedTag ? getSymptomOption(selectedTag) : null;
   const canLog =
@@ -85,20 +109,23 @@ export function SymptomLogSheet({
   };
 
   return (
-    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <LogSheetHost visible={visible} presented={presented} onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
-        <Animated.View
-          entering={SlideInDown.springify().damping(18).stiffness(180)}
-          exiting={SlideOutDown.duration(220)}
-          style={[
-            styles.sheet,
-            {
-              marginTop: statusBarOffset + 10,
-              paddingBottom: Math.max(insets.bottom, spacing.md) + layout.bottomInsetExtra,
-            },
-          ]}
-        >
+        {presented ? (
+          <>
+            <Animated.View style={[styles.backdrop, backdropStyle]}>
+              <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.sheet,
+                {
+                  top: layout.statusBarHeight + LOG_SHEET_TOP_OFFSET,
+                  paddingBottom: Math.max(insets.bottom, spacing.md) + layout.bottomInsetExtra,
+                },
+                sheetStyle,
+              ]}
+            >
           <View style={styles.handle} />
           <ScrollView
             bounces={false}
@@ -107,153 +134,176 @@ export function SymptomLogSheet({
             style={styles.sheetScroll}
             contentContainerStyle={styles.sheetContent}
           >
-            <ThemedText variant="title" style={styles.title}>
-              {copy.symptomsLog.sheetTitle}
-            </ThemedText>
-            <ThemedText variant="bodySmall" muted style={styles.hint}>
-              {copy.symptomsLog.sheetHint}
-            </ThemedText>
-
-            <View style={styles.dropdown}>
+            <View style={styles.header}>
+              <ThemedText variant="title" style={styles.title}>
+                {copy.symptomsLog.sheetTitle}
+              </ThemedText>
               <Pressable
-                onPress={() => setMenuOpen((open) => !open)}
-                disabled={submitting}
-                style={({ pressed }) => [styles.trigger, menuOpen && styles.triggerOpen, pressed && styles.triggerPressed]}
+                onPress={onClose}
+                style={({ pressed }) => [styles.headerDone, pressed && styles.headerDonePressed]}
                 accessibilityRole="button"
-                accessibilityState={{ expanded: menuOpen }}
-                accessibilityLabel={selectedOption?.label ?? copy.symptomsLog.chooseSymptom}
+                accessibilityLabel={copy.symptomsLog.done}
+                hitSlop={8}
               >
-                {selectedOption ? (
-                  <View style={styles.triggerValue}>
-                    <View style={styles.triggerIcon}>
-                      <SymptomIcon icon={selectedOption.icon} size={18} color={colors.accentDark} />
-                    </View>
-                    <ThemedText variant="labelMd" style={styles.triggerLabel}>
-                      {selectedOption.label}
-                    </ThemedText>
-                  </View>
-                ) : (
-                  <ThemedText variant="labelMd" muted>
-                    {copy.symptomsLog.chooseSymptom}
-                  </ThemedText>
-                )}
-                <SymbolView
-                  name={{
-                    ios: menuOpen ? 'chevron.up' : 'chevron.down',
-                    android: menuOpen ? 'expand_less' : 'expand_more',
-                    web: menuOpen ? 'expand_less' : 'expand_more',
-                  }}
-                  size={18}
-                  tintColor={colors.textMuted}
-                />
+                <ThemedText variant="labelMd" style={styles.headerDoneLabel}>
+                  {copy.symptomsLog.done}
+                </ThemedText>
               </Pressable>
+            </View>
+            {readOnly ? (
+              <ThemedText variant="bodySmall" muted style={styles.hint}>
+                {ownerName
+                  ? copy.symptomsLog.viewOnlyHint.replace('{name}', ownerName)
+                  : copy.symptomsLog.viewOnlyHintFallback}
+              </ThemedText>
+            ) : null}
 
-              {menuOpen ? (
-                <View style={styles.menu}>
-                  {SYMPTOM_TAG_OPTIONS.map((option) => {
-                    const active = selectedTag === option.value;
+            {readOnly ? null : (
+              <>
+                <ThemedText variant="labelCaps" muted style={styles.sectionHeading}>
+                  {copy.symptomsLog.addHeading}
+                </ThemedText>
+                <View style={styles.dropdown}>
+                  <Pressable
+                    onPress={() => setMenuOpen((open) => !open)}
+                    disabled={submitting}
+                    style={({ pressed }) => [styles.trigger, menuOpen && styles.triggerOpen, pressed && styles.triggerPressed]}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: menuOpen }}
+                    accessibilityLabel={selectedOption?.label ?? copy.symptomsLog.chooseSymptom}
+                  >
+                    {selectedOption ? (
+                      <View style={styles.triggerValue}>
+                        <View style={styles.triggerIcon}>
+                          <SymptomIcon icon={selectedOption.icon} size={18} color={SYMPTOM_GLYPH} />
+                        </View>
+                        <ThemedText variant="labelMd" style={styles.triggerLabel}>
+                          {selectedOption.label}
+                        </ThemedText>
+                      </View>
+                    ) : (
+                      <ThemedText variant="labelMd" muted>
+                        {copy.symptomsLog.chooseSymptom}
+                      </ThemedText>
+                    )}
+                    <SymbolView
+                      name={{
+                        ios: menuOpen ? 'chevron.up' : 'chevron.down',
+                        android: menuOpen ? 'expand_less' : 'expand_more',
+                        web: menuOpen ? 'expand_less' : 'expand_more',
+                      }}
+                      size={18}
+                      tintColor={SYMPTOM_GLYPH}
+                    />
+                  </Pressable>
+
+                  {menuOpen ? (
+                    <View style={styles.menu}>
+                      {SYMPTOM_TAG_OPTIONS.map((option) => {
+                        const active = selectedTag === option.value;
+                        return (
+                          <Pressable
+                            key={option.value}
+                            onPress={() => selectTag(option.value)}
+                            disabled={submitting}
+                            style={({ pressed }) => [
+                              styles.menuItem,
+                              active && styles.menuItemActive,
+                              pressed && styles.menuItemPressed,
+                            ]}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            accessibilityLabel={option.label}
+                          >
+                            <View style={[styles.menuIcon, !active && styles.menuIconIdle]}>
+                              <SymptomIcon
+                                icon={option.icon}
+                                size={16}
+                                color={SYMPTOM_GLYPH}
+                              />
+                            </View>
+                            <ThemedText variant="bodySmall" style={[styles.menuLabel, active && styles.menuLabelActive]}>
+                              {option.label}
+                            </ThemedText>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+
+                {selectedTag === 'other' ? (
+                  <TextInput
+                    value={customLabel}
+                    onChangeText={setCustomLabel}
+                    placeholder={copy.symptomsLog.otherPlaceholder}
+                    placeholderTextColor={colors.textLight}
+                    autoCapitalize="sentences"
+                    returnKeyType="done"
+                    style={styles.input}
+                    accessibilityLabel={copy.symptomsLog.otherPlaceholder}
+                  />
+                ) : null}
+
+                <View style={styles.severityRow}>
+                  {SYMPTOM_SEVERITY_OPTIONS.map((option) => {
+                    const active = severity === option.value;
+                    const theme = SYMPTOM_SEVERITY_THEME[option.value];
                     return (
                       <Pressable
                         key={option.value}
-                        onPress={() => selectTag(option.value)}
+                        onPress={() => setSeverity(option.value)}
                         disabled={submitting}
-                        style={({ pressed }) => [
-                          styles.menuItem,
-                          active && styles.menuItemActive,
-                          pressed && styles.menuItemPressed,
+                        style={[
+                          styles.severityChip,
+                          active && {
+                            backgroundColor: theme.background,
+                            borderColor: theme.border,
+                          },
                         ]}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
                         accessibilityLabel={option.label}
                       >
-                        <View style={[styles.menuIcon, active && styles.menuIconActive]}>
-                          <SymptomIcon
-                            icon={option.icon}
-                            size={16}
-                            color={active ? colors.accentDark : colors.textMuted}
-                          />
-                        </View>
-                        <ThemedText variant="bodySmall" style={[styles.menuLabel, active && styles.menuLabelActive]}>
+                        <ThemedText
+                          variant="labelMd"
+                          style={[styles.severityLabel, active && { color: theme.text, fontWeight: '600' }]}
+                        >
                           {option.label}
                         </ThemedText>
                       </Pressable>
                     );
                   })}
                 </View>
-              ) : null}
-            </View>
 
-            <View style={styles.compose}>
-              {selectedTag === 'other' ? (
+                <ThemedText variant="caption" muted style={styles.noteLabel}>
+                  {copy.symptomsLog.noteLabel}
+                </ThemedText>
                 <TextInput
-                  value={customLabel}
-                  onChangeText={setCustomLabel}
-                  placeholder={copy.symptomsLog.otherPlaceholder}
-                  placeholderTextColor={colors.textLight}
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder={copy.symptomsLog.notePlaceholder}
+                  placeholderTextColor={colors.textMuted}
                   autoCapitalize="sentences"
-                  returnKeyType="done"
-                  style={styles.input}
-                  accessibilityLabel={copy.symptomsLog.otherPlaceholder}
+                  multiline
+                  style={styles.noteInput}
+                  accessibilityLabel={copy.symptomsLog.noteLabel}
                 />
-              ) : null}
 
-              <View style={styles.severityRow}>
-                {SYMPTOM_SEVERITY_OPTIONS.map((option) => {
-                  const active = severity === option.value;
-                  const theme = SYMPTOM_SEVERITY_THEME[option.value];
-                  return (
-                    <Pressable
-                      key={option.value}
-                      onPress={() => setSeverity(option.value)}
-                      disabled={submitting}
-                      style={[
-                        styles.severityChip,
-                        active && {
-                          backgroundColor: theme.background,
-                          borderColor: theme.border,
-                        },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={option.label}
-                    >
-                      <ThemedText
-                        variant="caption"
-                        style={[styles.severityLabel, active && { color: theme.text, fontWeight: '600' }]}
-                      >
-                        {option.label}
-                      </ThemedText>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                <Button
+                  title={copy.symptomsLog.log}
+                  onPress={logSymptom}
+                  disabled={!canLog}
+                  size="lg"
+                  style={styles.logButton}
+                />
+              </>
+            )}
 
-              <ThemedText variant="caption" muted>
-                {copy.symptomsLog.noteLabel}
-              </ThemedText>
-              <TextInput
-                value={note}
-                onChangeText={setNote}
-                placeholder={copy.symptomsLog.notePlaceholder}
-                placeholderTextColor={colors.textLight}
-                autoCapitalize="sentences"
-                multiline
-                style={[styles.input, styles.noteInput]}
-                accessibilityLabel={copy.symptomsLog.noteLabel}
-              />
-
-              <Button
-                title={copy.symptomsLog.log}
-                onPress={logSymptom}
-                disabled={!canLog}
-                size="lg"
-              />
-            </View>
-
+            <ThemedText variant="labelCaps" muted style={styles.sectionHeading}>
+              {copy.symptomsLog.todayLogs}
+            </ThemedText>
             <View style={styles.logList}>
-              <ThemedText variant="labelMd" style={styles.logHeading}>
-                {copy.symptomsLog.todayLogs}
-              </ThemedText>
               {orderedLogs.length === 0 ? (
                 <ThemedText variant="caption" muted>
                   {copy.symptomsLog.emptyLogs}
@@ -265,22 +315,27 @@ export function SymptomLogSheet({
                   const severityOption = SYMPTOM_SEVERITY_OPTIONS.find((item) => item.value === entry.severity);
                   const severityTheme = SYMPTOM_SEVERITY_THEME[entry.severity];
                   return (
-                    <View key={entry.id} style={styles.logCard}>
-                      <View style={styles.logRow}>
+                    <View key={entry.id} style={styles.logBlock}>
+                      <View
+                        style={[
+                          styles.logRow,
+                          {
+                            backgroundColor: severityTheme.background,
+                            borderColor: severityTheme.border,
+                          },
+                        ]}
+                      >
                         <View style={styles.logIcon}>
-                          <SymptomIcon icon={option.icon} size={16} color={colors.accentDark} />
+                          <SymptomIcon icon={option.icon} size={18} color={SYMPTOM_GLYPH} />
                         </View>
-                        <View style={styles.logMeta}>
-                          <ThemedText variant="bodySmall" style={styles.logLabel}>
+                        <View style={styles.logMain}>
+                          <ThemedText
+                            variant="bodySmall"
+                            style={[styles.logLabel, { color: severityTheme.text }]}
+                            numberOfLines={1}
+                          >
                             {formatSymptomLabel(entry)}
                           </ThemedText>
-                          {time ? (
-                            <ThemedText variant="caption" muted>
-                              {time}
-                            </ThemedText>
-                          ) : null}
-                        </View>
-                        <View style={styles.logActions}>
                           <View
                             style={[
                               styles.severityTag,
@@ -294,6 +349,13 @@ export function SymptomLogSheet({
                               {severityOption?.label ?? entry.severity}
                             </ThemedText>
                           </View>
+                        </View>
+                        {time ? (
+                          <ThemedText variant="caption" style={{ color: severityTheme.text }}>
+                            {time}
+                          </ThemedText>
+                        ) : null}
+                        {readOnly ? null : (
                           <Pressable
                             onPress={() => onDelete(entry.id)}
                             style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
@@ -304,17 +366,25 @@ export function SymptomLogSheet({
                             <SymbolView
                               name={{ ios: 'xmark', android: 'close', web: 'close' }}
                               size={14}
-                              tintColor={colors.textMuted}
+                              tintColor={severityTheme.text}
                             />
                           </Pressable>
-                        </View>
+                        )}
                       </View>
                       {entry.note ? (
-                        <View style={styles.noteBox}>
-                          <ThemedText variant="caption" muted>
+                        <View
+                          style={[
+                            styles.noteBox,
+                            {
+                              backgroundColor: severityTheme.background,
+                              borderColor: severityTheme.border,
+                            },
+                          ]}
+                        >
+                          <ThemedText variant="caption" style={{ color: severityTheme.text }}>
                             {copy.symptomsLog.noteLabel}
                           </ThemedText>
-                          <ThemedText variant="bodySmall" style={styles.logNote}>
+                          <ThemedText variant="bodySmall" style={[styles.logNote, { color: severityTheme.text }]}>
                             {entry.note}
                           </ThemedText>
                         </View>
@@ -325,11 +395,55 @@ export function SymptomLogSheet({
               )}
             </View>
 
-            <Button title={copy.symptomsLog.done} variant="ghost" onPress={onClose} />
+            <View style={styles.detailGroup}>
+              <SettingsGroup>
+                <SettingsRow
+                  label={copy.symptomsLog.historyLabel}
+                  icon={HISTORY_ICON}
+                  showChevron
+                  onPress={() => setHistoryOpen((open) => !open)}
+                  isLast={!historyOpen}
+                />
+                {historyOpen ? (
+                  <View style={[styles.expanded, styles.expandedLast]}>
+                    {history.every((day) => day.count === 0) ? (
+                      <ThemedText variant="caption" muted>
+                        {copy.symptomsLog.historyEmpty}
+                      </ThemedText>
+                    ) : (
+                      history.map((day) => (
+                        <View key={day.date} style={styles.historyRow}>
+                          <ThemedText variant="bodySmall" style={styles.historyDay}>
+                            {formatSymptomHistoryDay(day.date)}
+                          </ThemedText>
+                          <View style={styles.historyTrack}>
+                            <View
+                              style={[
+                                styles.historyFill,
+                                { width: `${Math.round((day.count / historyMax) * 100)}%` },
+                              ]}
+                            />
+                          </View>
+                          <ThemedText variant="caption" muted style={styles.historyValue}>
+                            {day.count}
+                          </ThemedText>
+                        </View>
+                      ))
+                    )}
+                  </View>
+                ) : null}
+              </SettingsGroup>
+            </View>
+
+            <ThemedText variant="caption" muted style={styles.footnote}>
+              {copy.symptomsLog.footnote}
+            </ThemedText>
           </ScrollView>
-        </Animated.View>
+            </Animated.View>
+          </>
+        ) : null}
       </View>
-    </AppModal>
+    </LogSheetHost>
   );
 }
 
@@ -342,14 +456,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20, 16, 14, 0.35)',
   },
   sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    flex: 1,
-    ...shadows.float,
-    zIndex: 2,
+    overflow: 'hidden',
   },
   handle: {
     alignSelf: 'center',
@@ -363,34 +480,56 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetContent: {
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingBottom: spacing.xs,
+  },
+  header: {
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+    justifyContent: 'center',
   },
   title: {
     letterSpacing: -0.3,
+    textAlign: 'center',
+  },
+  headerDone: {
+    position: 'absolute',
+    right: 0,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.xs,
+  },
+  headerDonePressed: {
+    opacity: 0.6,
+  },
+  headerDoneLabel: {
+    color: colors.accentDark,
   },
   hint: {
-    marginBottom: spacing.xs,
+    textAlign: 'center',
+  },
+  sectionHeading: {
+    marginTop: spacing.sm,
+    paddingLeft: spacing.sm,
+    fontFamily: fonts.bodyBold,
+    fontSize: 13,
+    letterSpacing: 0.8,
   },
   dropdown: {
     zIndex: 2,
   },
   trigger: {
-    minHeight: 52,
+    ...capsule,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   triggerOpen: {
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
     borderColor: colors.cta,
   },
   triggerPressed: {
@@ -408,17 +547,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: SYMPTOM_HIGHLIGHT,
   },
   triggerLabel: {
     color: colors.text,
   },
   menu: {
+    marginTop: spacing.xs,
     borderWidth: 1,
-    borderTopWidth: 0,
     borderColor: colors.cta,
-    borderBottomLeftRadius: radius.md,
-    borderBottomRightRadius: radius.md,
+    borderRadius: radius.xl,
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
@@ -430,10 +568,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
   },
   menuItemActive: {
-    backgroundColor: colors.accentLight,
+    backgroundColor: SYMPTOM_HIGHLIGHT,
   },
   menuItemPressed: {
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: SYMPTOM_HIGHLIGHT_PRESSED,
   },
   menuIcon: {
     width: 28,
@@ -441,10 +579,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceMuted,
-  },
-  menuIconActive: {
     backgroundColor: colors.surface,
+  },
+  menuIconIdle: {
+    backgroundColor: SYMPTOM_HIGHLIGHT,
   },
   menuLabel: {
     flex: 1,
@@ -454,26 +592,39 @@ const styles = StyleSheet.create({
     color: colors.accentDark,
     fontWeight: '600',
   },
-  compose: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-  },
   input: {
+    ...capsule,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.sm + 4,
     fontSize: 16,
     fontFamily: fonts.body,
     color: colors.text,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
+  },
+  noteLabel: {
+    paddingLeft: spacing.sm,
+    fontSize: 12,
+    lineHeight: 16,
   },
   noteInput: {
-    minHeight: 72,
+    minHeight: 88,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    fontSize: 14,
+    lineHeight: 18,
+    fontFamily: fonts.body,
+    color: colors.text,
+    backgroundColor: colors.background,
     textAlignVertical: 'top',
+  },
+  logButton: {
+    marginTop: spacing.sm,
   },
   severityRow: {
     flexDirection: 'row',
@@ -481,9 +632,10 @@ const styles = StyleSheet.create({
   },
   severityChip: {
     flex: 1,
+    ...capsule,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: spacing.sm,
-    borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -494,26 +646,41 @@ const styles = StyleSheet.create({
   logList: {
     gap: spacing.xs,
   },
-  logHeading: {
-    color: colors.textMuted,
-  },
-  logCard: {
-    gap: spacing.sm,
-    padding: spacing.sm,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
+  logBlock: {
+    gap: spacing.xs,
   },
   logRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    ...capsule,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  logActions: {
+  logIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  logMain: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
+  logLabel: {
+    flexShrink: 1,
+    fontWeight: '600',
+  },
   severityTag: {
+    flexShrink: 0,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: 4,
     borderRadius: radius.full,
@@ -522,26 +689,12 @@ const styles = StyleSheet.create({
   severityTagLabel: {
     fontWeight: '600',
   },
-  logIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
-  logMeta: {
-    flex: 1,
-    gap: 1,
-  },
-  logLabel: {
-    fontWeight: '600',
-  },
   noteBox: {
     gap: 2,
-    paddingHorizontal: spacing.sm + 2,
+    marginLeft: 42,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -559,5 +712,47 @@ const styles = StyleSheet.create({
   deleteButtonPressed: {
     opacity: 0.7,
     backgroundColor: colors.surface,
+  },
+  detailGroup: {
+    marginTop: spacing.sm,
+  },
+  expanded: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+  },
+  expandedLast: {
+    borderBottomWidth: 0,
+  },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  historyDay: {
+    width: 76,
+  },
+  historyTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+  },
+  historyFill: {
+    height: '100%',
+    borderRadius: radius.full,
+    backgroundColor: HISTORY_FILL,
+  },
+  historyValue: {
+    width: 64,
+    textAlign: 'right',
+  },
+  footnote: {
+    marginTop: spacing.sm,
+    lineHeight: 18,
   },
 });

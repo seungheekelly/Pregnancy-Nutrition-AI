@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accounts from "../accounts.js";
 import type * as documentScan from "../documentScan.js";
 import type * as foodData from "../foodData.js";
 import type * as foodImageGen from "../foodImageGen.js";
@@ -17,6 +18,7 @@ import type * as lib_fdc from "../lib/fdc.js";
 import type * as lib_gemini from "../lib/gemini.js";
 import type * as mealScan from "../mealScan.js";
 import type * as scanning from "../scanning.js";
+import type * as supportInvites from "../supportInvites.js";
 
 import type {
   ApiFromModules,
@@ -25,6 +27,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounts: typeof accounts;
   documentScan: typeof documentScan;
   foodData: typeof foodData;
   foodImageGen: typeof foodImageGen;
@@ -34,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   "lib/gemini": typeof lib_gemini;
   mealScan: typeof mealScan;
   scanning: typeof scanning;
+  supportInvites: typeof supportInvites;
 }>;
 
 /**

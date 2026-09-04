@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { aiChatBackground } from '@/src/assets/images';
 import { Screen } from '@/src/components/layout/Screen';
 import { PlusIcon } from '@/src/components/meals/PlusIcon';
 import { SoftAlert } from '@/src/components/ui/SoftAlert';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, fonts, radius, spacing } from '@/src/constants/design';
+import { colors, fonts, panel, radius, spacing } from '@/src/constants/design';
 import { mockAIProvider } from '@/src/lib/ai/mock-provider';
 import type { ChatMessage } from '@/src/lib/ai/types';
 import { getTabBarScrollPadding } from '@/src/lib/layout-insets';
@@ -141,7 +142,7 @@ export default function AskScreen() {
   };
 
   return (
-    <Screen scroll={false} padded={false}>
+    <Screen scroll={false} padded={false} backgroundSource={aiChatBackground}>
       <KeyboardAvoidingView
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -167,6 +168,7 @@ export default function AskScreen() {
         <FlatList
           data={messages}
           keyExtractor={(item) => item.id}
+          style={styles.messageList}
           contentContainerStyle={styles.messages}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
@@ -255,12 +257,12 @@ function getSpeechRecognition(): (new () => ChatSpeechRecognition) | null {
   return globalWindow.SpeechRecognition ?? globalWindow.webkitSpeechRecognition ?? null;
 }
 
-const COMPOSER_SIZE = 44;
+const COMPOSER_SIZE = 48;
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   header: {
     padding: spacing.md,
@@ -270,6 +272,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
   },
+  messageList: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
   messages: {
     padding: spacing.md,
     gap: spacing.sm,
@@ -278,7 +284,7 @@ const styles = StyleSheet.create({
   bubble: {
     maxWidth: '85%',
     padding: spacing.md,
-    borderRadius: radius.lg,
+    ...panel,
     marginBottom: spacing.sm,
     overflow: 'hidden',
   },
@@ -305,7 +311,7 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   composer: {
     flexDirection: 'row',

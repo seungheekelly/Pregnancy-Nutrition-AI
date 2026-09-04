@@ -6,6 +6,7 @@ import { action } from './_generated/server';
 import {
   FDC_PREFERRED_DATA_TYPES,
   buildFdcUrl,
+  getFdcApiKey,
   mapFdcNutrients,
   scaleMappedNutrients,
   type FdcDataType,
@@ -136,6 +137,53 @@ export const getFoods = action({
   },
 });
 
+async function lookupSingleIngredient(
+  query: string,
+  portionGrams: number,
+  dataTypes?: FdcDataType[]
+): Promise<{
+  match: FdcSearchFood | null;
+  nutrientsForPortion: FdcMappedNutrients;
+}> {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return { match: null, nutrientsForPortion: {} };
+  }
+
+  const types = dataTypes && dataTypes.length > 0 ? dataTypes : FDC_PREFERRED_DATA_TYPES;
+  const search = await fdcFetch<{ foods?: FdcSearchFood[] }>(buildFdcUrl('/foods/search'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      query: trimmed,
+      pageSize: 5,
+      pageNumber: 1,
+      dataType: types,
+    }),
+  });
+
+  const match = search.foods?.[0] ?? null;
+  if (!match) {
+    return { match: null, nutrientsForPortion: {} };
+  }
+
+  const food = await fdcFetch<FdcFoodDetails>(buildFdcUrl(`/food/${match.fdcId}`));
+  const nutrientsPer100g = mapFdcNutrients(food.foodNutrients);
+  const grams = Number.isFinite(portionGrams) && portionGrams > 0 ? portionGrams : 100;
+
+  return {
+    match: {
+      fdcId: match.fdcId,
+      description: food.description || match.description,
+      dataType: food.dataType || match.dataType,
+      brandOwner: food.brandOwner,
+      foodCategory: food.foodCategory,
+      score: match.score,
+    },
+    nutrientsForPortion: scaleMappedNutrients(nutrientsPer100g, grams),
+  };
+}
+
 /**
  * Search → best match → nutrients, optionally scaled to a portion in grams.
  * Primary helper for meal logging / scan enrichment.
@@ -169,18 +217,12 @@ export const lookupNutrition = action({
         ? (args.dataTypes as FdcDataType[])
         : FDC_PREFERRED_DATA_TYPES;
 
-    const search = await fdcFetch<{ foods?: FdcSearchFood[] }>(buildFdcUrl('/foods/search'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query,
-        pageSize: 5,
-        pageNumber: 1,
-        dataType,
-      }),
-    });
+    const { match, nutrientsForPortion } = await lookupSingleIngredient(
+      query,
+      args.portionGrams ?? 100,
+      dataType
+    );
 
-    const match = search.foods?.[0] ?? null;
     if (!match) {
       return {
         match: null,
@@ -197,20 +239,66 @@ export const lookupNutrition = action({
       typeof args.portionGrams === 'number' && args.portionGrams > 0 ? args.portionGrams : null;
 
     return {
-      match: {
-        fdcId: match.fdcId,
-        description: food.description || match.description,
-        dataType: food.dataType || match.dataType,
-        brandOwner: food.brandOwner,
-        foodCategory: food.foodCategory,
-        score: match.score,
-      },
+      match,
       nutrientsPer100g,
-      nutrientsForPortion: portionGrams
-        ? scaleMappedNutrients(nutrientsPer100g, portionGrams)
-        : nutrientsPer100g,
+      nutrientsForPortion,
       portionGrams,
       source: 'USDA FoodData Central',
     };
+  },
+});
+
+/** Sum USDA nutrients across multiple ingredient lines (meal / recipe). */
+export const lookupMealIngredients = action({
+  args: {
+    ingredients: v.array(
+      v.object({
+        query: v.string(),
+        portionGrams: v.number(),
+      })
+    ),
+  },
+  handler: async (_ctx, args): Promise<{
+    nutrients: FdcMappedNutrients;
+    matches: Array<{ query: string; fdcId: number; description: string }>;
+    source: 'USDA FoodData Central';
+  }> => {
+    if (!getFdcApiKey()) {
+      return { nutrients: {}, matches: [], source: 'USDA FoodData Central' };
+    }
+
+    try {
+      const aggregated: FdcMappedNutrients = {};
+      const matches: Array<{ query: string; fdcId: number; description: string }> = [];
+
+      for (const ingredient of args.ingredients.slice(0, 12)) {
+        const { match, nutrientsForPortion } = await lookupSingleIngredient(
+          ingredient.query,
+          ingredient.portionGrams
+        );
+        if (match) {
+          matches.push({
+            query: ingredient.query,
+            fdcId: match.fdcId,
+            description: match.description,
+          });
+        }
+        for (const [key, value] of Object.entries(nutrientsForPortion) as Array<
+          [keyof FdcMappedNutrients, number]
+        >) {
+          if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+          aggregated[key] = Math.round(((aggregated[key] ?? 0) + value) * 100) / 100;
+        }
+      }
+
+      return {
+        nutrients: aggregated,
+        matches,
+        source: 'USDA FoodData Central',
+      };
+    } catch (error) {
+      console.error('[fdc] lookupMealIngredients failed:', error);
+      return { nutrients: {}, matches: [], source: 'USDA FoodData Central' };
+    }
   },
 });

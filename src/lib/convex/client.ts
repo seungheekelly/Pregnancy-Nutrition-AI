@@ -1,3 +1,4 @@
+import { ConvexHttpClient } from 'convex/browser';
 import { ConvexReactClient } from 'convex/react';
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL?.trim();
@@ -11,6 +12,7 @@ export function isConvexConfigured(): boolean {
 }
 
 let client: ConvexReactClient | null = null;
+let httpClient: ConvexHttpClient | null = null;
 
 /** Shared Convex client (WebSocket) — use for queries and actions from the app. */
 export function getConvexClient(): ConvexReactClient | null {
@@ -21,6 +23,15 @@ export function getConvexClient(): ConvexReactClient | null {
     });
   }
   return client;
+}
+
+/** HTTP client for one-shot mutations that should not wait on the websocket. */
+export function getConvexHttpClient(): ConvexHttpClient | null {
+  if (!convexUrl) return null;
+  if (!httpClient) {
+    httpClient = new ConvexHttpClient(convexUrl);
+  }
+  return httpClient;
 }
 
 export async function isConvexGeminiConfigured(): Promise<boolean> {

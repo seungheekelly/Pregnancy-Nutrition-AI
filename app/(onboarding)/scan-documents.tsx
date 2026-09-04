@@ -22,7 +22,7 @@ import { Card } from '@/src/components/ui/Card';
 import { SoftAlert } from '@/src/components/ui/SoftAlert';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, radius, spacing } from '@/src/constants/design';
+import { colors, panel, radius, spacing } from '@/src/constants/design';
 import { combineName } from '@/src/features/onboarding/name-utils';
 import {
   scanMedicalDocuments,
@@ -823,7 +823,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   addPhotosBox: {
-    borderRadius: radius.lg,
+    ...panel,
     borderWidth: 1.5,
     borderColor: colors.border,
     borderStyle: 'dashed',
@@ -857,8 +857,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
+    minHeight: 48,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.border,
     borderStyle: 'dashed',
@@ -887,7 +889,7 @@ const styles = StyleSheet.create({
   },
   modalSheet: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    ...panel,
     padding: spacing.md,
     gap: spacing.sm,
     borderWidth: 1,
@@ -904,7 +906,9 @@ const styles = StyleSheet.create({
   modalOption: {
     paddingVertical: spacing.md,
     alignItems: 'center',
-    borderRadius: radius.md,
+    minHeight: 48,
+    borderRadius: radius.full,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceMuted,
   },
   modalOptionPressed: {
@@ -1012,7 +1016,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
+    borderCurve: 'continuous',
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,

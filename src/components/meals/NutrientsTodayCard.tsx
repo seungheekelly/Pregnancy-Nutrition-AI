@@ -5,7 +5,7 @@ import { VitalNutrientIcon } from '@/src/components/meals/VitalNutrientIcon';
 import { MealsSectionHeading } from '@/src/components/meals/MealsSectionHeading';
 import { DisplayNumber } from '@/src/components/ui/DisplayNumber';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, fonts, palette, radius, spacing } from '@/src/constants/design';
+import { colors, fonts, radius, spacing } from '@/src/constants/design';
 import {
   estimateCaloriesKcal,
   type DayNutrientTotals,
@@ -18,16 +18,12 @@ import {
   VITAL_MICRO_IDS,
   type VitalMicroId,
 } from '@/src/features/meals/nutrient-reference';
-import { VITAL_NUTRIENT_BG, VITAL_NUTRIENT_BORDER, VITAL_NUTRIENT_COLORS } from '@/src/features/meals/vital-nutrient-theme';
-
-const RING_COLORS = {
-  protein: palette.blush,
-  fat: palette.sand,
-  carbs: colors.text,
-} as const;
-
-const EMPTY_TRACK_COLOR = 'rgba(89, 70, 61, 0.1)';
-const SOURCE_LINE_COLOR = '#BABABA';
+import { MACRO_NUTRIENT_COLORS, MACRO_NUTRIENT_RING_TRACK } from '@/src/features/meals/macro-nutrient-theme';
+import {
+  VITAL_NUTRIENT_BG,
+  VITAL_NUTRIENT_BORDER,
+  VITAL_NUTRIENT_COLORS,
+} from '@/src/features/meals/vital-nutrient-theme';
 
 interface NutrientsTodayCardProps {
   mealCount: number;
@@ -44,17 +40,20 @@ function formatIntakeNumber(value: number): string {
 
 const RING_SIZE = 64;
 const RING_STROKE = 5;
+const RING_CENTER = RING_SIZE / 2;
 
 function MacroRing({
   label,
   amountG,
   targetG,
   color,
+  trackColor,
 }: {
   label: string;
   amountG: number;
   targetG: number;
   color: string;
+  trackColor: string;
 }) {
   const radiusPx = (RING_SIZE - RING_STROKE) / 2;
   const circumference = 2 * Math.PI * radiusPx;
@@ -62,36 +61,39 @@ function MacroRing({
 
   return (
     <View style={styles.macroItem}>
-      <View style={[styles.ringWrap, { width: RING_SIZE, height: RING_SIZE }]}>
-        <Svg width={RING_SIZE} height={RING_SIZE}>
-          <Circle
-            cx={RING_SIZE / 2}
-            cy={RING_SIZE / 2}
-            r={radiusPx}
-            stroke="rgba(89, 70, 61, 0.12)"
-            strokeWidth={RING_STROKE}
-            fill="none"
-          />
-          <Circle
-            cx={RING_SIZE / 2}
-            cy={RING_SIZE / 2}
-            r={radiusPx}
-            stroke={color}
-            strokeWidth={RING_STROKE}
-            fill="none"
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={circumference * (1 - progress)}
-            strokeLinecap="round"
-            transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
-          />
-        </Svg>
-        <View style={styles.ringCenter}>
-          <DisplayNumber
-            value={Math.round(amountG)}
-            suffix="g"
-            variant="md"
-            suffixUsesDisplayFont
-          />
+      <View style={styles.valueSlot}>
+        <View style={styles.ringWrap}>
+          <Svg
+            width={RING_SIZE}
+            height={RING_SIZE}
+            viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
+            style={styles.ringSvg}
+            pointerEvents="none"
+          >
+            <Circle
+              cx={RING_CENTER}
+              cy={RING_CENTER}
+              r={radiusPx}
+              stroke={trackColor}
+              strokeWidth={RING_STROKE}
+              fill="none"
+            />
+            <Circle
+              cx={RING_CENTER}
+              cy={RING_CENTER}
+              r={radiusPx}
+              stroke={color}
+              strokeWidth={RING_STROKE}
+              fill="none"
+              strokeDasharray={`${circumference} ${circumference}`}
+              strokeDashoffset={circumference * (1 - progress)}
+              strokeLinecap="round"
+              rotation={-90}
+              originX={RING_CENTER}
+              originY={RING_CENTER}
+            />
+          </Svg>
+          <Text style={styles.ringValue}>{`${Math.round(amountG)}g`}</Text>
         </View>
       </View>
       <ThemedText variant="caption" style={styles.macroLabel}>
@@ -131,7 +133,7 @@ function VitalMicroCell({
           style={styles.vitalRatio}
         />
       </View>
-      <View style={styles.progressTrack}>
+      <View style={[styles.progressTrack, { backgroundColor: VITAL_NUTRIENT_BG[id] }]}>
         <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: nutrientColor }]} />
       </View>
     </View>
@@ -175,8 +177,10 @@ export function NutrientsTodayCard({
 
       <View style={styles.topRow}>
         <View style={styles.calorieCol}>
-          <DisplayNumber value={calories.toLocaleString()} variant="hero" style={styles.calorieValue} />
-          <Text style={styles.calorieTarget}>
+          <View style={styles.valueSlot}>
+            <DisplayNumber value={calories.toLocaleString()} variant="hero" style={styles.calorieValue} />
+          </View>
+          <Text style={styles.calorieTarget} numberOfLines={1}>
             {`of ${targets.caloriesKcal.toLocaleString()}kcal`}
           </Text>
         </View>
@@ -188,7 +192,8 @@ export function NutrientsTodayCard({
               label={id === 'fat' ? 'Fat' : id === 'protein' ? 'Protein' : 'Carbs'}
               amountG={amountFor(totals, id)}
               targetG={targetById[id]}
-              color={RING_COLORS[id]}
+              color={MACRO_NUTRIENT_COLORS[id]}
+              trackColor={MACRO_NUTRIENT_RING_TRACK[id]}
             />
           ))}
         </View>
@@ -208,16 +213,6 @@ export function NutrientsTodayCard({
           ))}
         </View>
       </View>
-
-      {mealCount + snackCount === 0 ? (
-        <ThemedText variant="bodySmall" muted style={styles.emptyHint}>
-          Log a meal to see nutrients for the day.
-        </ThemedText>
-      ) : null}
-
-      <ThemedText variant="caption" style={styles.sourceLine}>
-        Nutrient targets grounded in ACOG, NHS, CDC, FDA, and PMC pregnancy guidance.
-      </ThemedText>
     </View>
   );
 }
@@ -245,46 +240,69 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   calorieCol: {
     flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    paddingRight: spacing.md,
+  },
+  valueSlot: {
+    height: RING_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingRight: spacing.sm,
-    gap: 2,
   },
   calorieValue: {
     textAlign: 'center',
+    lineHeight: 36,
   },
   calorieTarget: {
+    marginTop: 4,
     fontSize: 11,
-    lineHeight: 14,
+    lineHeight: 16,
     textAlign: 'center',
     fontFamily: fonts.display,
     color: colors.textMuted,
   },
   rings: {
-    flexGrow: 0,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    alignItems: 'flex-start',
+    flexGrow: 0,
+    flexShrink: 0,
+    gap: 12,
   },
   macroItem: {
-    alignItems: 'center',
-    gap: 4,
     width: RING_SIZE,
+    alignItems: 'center',
   },
   ringWrap: {
+    width: RING_SIZE,
+    height: RING_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ringCenter: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
+  ringSvg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: RING_SIZE,
+    height: RING_SIZE,
+  },
+  ringValue: {
+    fontFamily: fonts.display,
+    fontSize: 15,
+    lineHeight: 16,
+    letterSpacing: -0.2,
+    color: colors.text,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    includeFontPadding: false,
   },
   macroLabel: {
+    marginTop: 4,
+    lineHeight: 16,
+    textAlign: 'center',
     color: colors.text,
     fontFamily: fonts.display,
   },
@@ -307,9 +325,10 @@ const styles = StyleSheet.create({
     gap: 6,
     padding: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: colors.border,
   },
   vitalHeader: {
     flexDirection: 'row',
@@ -338,7 +357,6 @@ const styles = StyleSheet.create({
   progressTrack: {
     height: 5,
     borderRadius: radius.full,
-    backgroundColor: EMPTY_TRACK_COLOR,
     overflow: 'hidden',
   },
   progressFill: {
@@ -348,12 +366,5 @@ const styles = StyleSheet.create({
   vitalRatio: {
     fontSize: 11,
     lineHeight: 14,
-  },
-  emptyHint: {
-    lineHeight: 20,
-  },
-  sourceLine: {
-    lineHeight: 16,
-    color: SOURCE_LINE_COLOR,
   },
 });

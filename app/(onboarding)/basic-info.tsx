@@ -6,7 +6,7 @@ import { Screen } from '@/src/components/layout/Screen';
 import { Button } from '@/src/components/ui/Button';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, radius, spacing } from '@/src/constants/design';
+import { capsule, colors, radius, spacing } from '@/src/constants/design';
 import { splitDisplayName } from '@/src/features/onboarding/name-utils';
 import { DIETARY_RESTRICTIONS } from '@/src/features/onboarding/restrictions';
 import { useOnboardingStore } from '@/src/features/onboarding/store';
@@ -124,9 +124,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   input: {
+    ...capsule,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sm,
     padding: spacing.sm + 4,
     fontSize: 16,
     color: colors.text,
@@ -143,7 +143,10 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: radius.full,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,

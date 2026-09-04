@@ -4,69 +4,74 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
-import { AddCustomMealSheet } from '@/src/components/meals/AddCustomMealSheet';
-import { AddToPlanSheet } from '@/src/components/meals/AddToPlanSheet';
-import { HeartIcon } from '@/src/components/meals/HeartIcon';
 import { MealLogDatePicker } from '@/src/components/meals/MealLogDatePicker';
 import { CustomPlanRow, RecipePlanRow } from '@/src/components/meals/RecipePlanRow';
+import { savedMealsHeaderOptions } from '@/src/components/meals/saved-meals-header';
 import { SavedMealsSheet } from '@/src/components/meals/SavedMealsSheet';
 import { Card } from '@/src/components/ui/Card';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
 import { colors, radius, spacing } from '@/src/constants/design';
-import { useBioTwinStore } from '@/src/features/bio-twin/store';
-import { parseLocalDateKey } from '@/src/features/home/check-in-constants';
+import { formatSymptomLabel, getLocalDateKey, normalizeCheckInSymptoms, parseLocalDateKey } from '@/src/features/home/check-in-constants';
 import {
     formatDayPlanHeading,
     MEAL_SLOT_LABELS,
     MEAL_SLOT_OPTIONS,
-    type MealSlot,
 } from '@/src/features/meals/day-log';
 import {
     countMealPlansByDate,
     defaultSlotForRecipe,
-    describeCuratedMealsReason,
     getCuratedMealsBySlot,
     getHydratedRecipeById,
     getMealPlanItems,
     getRecipeCatalog,
-    getRecipesForSlot,
     getSavedMeals,
     groupPlanBySlot,
     isCustomPlanItem,
     isMealSaved,
     isRecipePlanned,
     plannedSlotsForRecipe,
-    recipeSlots,
 } from '@/src/features/meals/recipe-catalog';
-import type { Recommendation } from '@/src/types';
-
-type CatalogFilter = 'all' | MealSlot;
-
-const FILTERS: { id: CatalogFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  ...MEAL_SLOT_OPTIONS.map((slot) => ({ id: slot, label: MEAL_SLOT_LABELS[slot] })),
-];
+import {
+    useCompanionAccess,
+    useDashboardMealActions,
+    useDashboardProfile,
+} from '@/src/features/support-circle/mode';
+import { useAppRouter } from '@/src/lib/app-router';
+import type { BioDigitalTwin, MealSlot, Recommendation } from '@/src/types';
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function pickedForTodayHeading(profile: BioDigitalTwin, date: Date): string {
+  const checkIn = profile.settings.dailyCheckIns?.[getLocalDateKey(date)];
+  const latest = normalizeCheckInSymptoms(checkIn?.symptoms).sort((a, b) =>
+    (b.loggedAt || '').localeCompare(a.loggedAt || '')
+  )[0];
+  if (!latest) return copy.curatedMeals.pickedForYou;
+  return `Picked for today's ${formatSymptomLabel(latest).toLowerCase()}`;
+}
+
 export default function MealPlanScreen() {
   const { date: dateParam } = useLocalSearchParams<{ date?: string | string[] }>();
-  const profile = useBioTwinStore((s) => s.profile);
-  const addMealPlanItem = useBioTwinStore((s) => s.addMealPlanItem);
-  const addCustomMealPlanItem = useBioTwinStore((s) => s.addCustomMealPlanItem);
-  const removeMealPlanItem = useBioTwinStore((s) => s.removeMealPlanItem);
-  const saveMeal = useBioTwinStore((s) => s.saveMeal);
-  const unsaveMeal = useBioTwinStore((s) => s.unsaveMeal);
+  const { canView, canEdit } = useCompanionAccess();
+  const { replace } = useAppRouter();
+  const profile = useDashboardProfile();
+  const planEditable = canEdit('mealPlan');
+  const canSave = canView('mealPlan');
+  const {
+    addMealPlanItem,
+    addCustomMealPlanItem,
+    removeMealPlanItem,
+    updateMealPlanItemSlot,
+    saveMeal,
+    unsaveMeal,
+  } = useDashboardMealActions();
   const [selectedDate, setSelectedDate] = useState(
     () => parseLocalDateKey(firstParam(dateParam) ?? '') ?? new Date()
   );
-  const [filter, setFilter] = useState<CatalogFilter>('all');
-  const [pendingRecipe, setPendingRecipe] = useState<Recommendation | null>(null);
-  const [customOpen, setCustomOpen] = useState(false);
-  const [savedOpen, setSavedOpen] = useState(false);
+  const [savedSheet, setSavedSheet] = useState<'view' | 'add' | null>(null);
 
   useEffect(() => {
     const parsed = parseLocalDateKey(firstParam(dateParam) ?? '');
@@ -85,40 +90,52 @@ export default function MealPlanScreen() {
     () => (profile ? getCuratedMealsBySlot(profile) : null),
     [profile]
   );
-  const curatedReason = profile ? describeCuratedMealsReason(profile) : '';
-  const totalRecipes = profile ? getRecipeCatalog(profile).length : 0;
+  const pickedHeading = profile ? pickedForTodayHeading(profile, selectedDate) : '';
+  const catalog = useMemo(
+    () => (profile ? getRecipeCatalog(profile) : []),
+    [profile]
+  );
 
-  const slotRecipes = useMemo(() => {
-    if (!profile || filter === 'all') return [];
-    return getRecipesForSlot(profile, filter).slice(0, 6);
-  }, [profile, filter]);
-
-  const forYouList = useMemo(() => {
+  const pickedRecipes = useMemo(() => {
     if (!curatedBySlot) return [];
     return MEAL_SLOT_OPTIONS.flatMap((slot) => curatedBySlot[slot]);
   }, [curatedBySlot]);
 
-  const visibleRecipes = filter === 'all' ? forYouList : slotRecipes;
+  const otherRecipes = useMemo(() => {
+    const pickedIds = new Set(pickedRecipes.map((recipe) => recipe.id));
+    return catalog.filter((recipe) => !pickedIds.has(recipe.id));
+  }, [catalog, pickedRecipes]);
 
-  const handleAdd = (recipe: Recommendation) => {
-    const slots = recipeSlots(recipe);
-    const already = plannedSlotsForRecipe(planItems, recipe.id);
-    const remaining = slots.filter((slot) => !already.includes(slot));
-    if (remaining.length === 1) {
-      void addMealPlanItem(recipe.id, remaining[0], selectedDate);
-      return;
-    }
-    if (remaining.length === 0) return;
-    setPendingRecipe(recipe);
+  const handleAdd = (recipe: Recommendation, slot: MealSlot) => {
+    if (!planEditable) return;
+    void addMealPlanItem(recipe.id, slot, selectedDate);
+  };
+
+  const handleRemoveFromPlan = (recipeId: string) => {
+    if (!planEditable) return;
+    planItems
+      .filter((item) => item.recipeId === recipeId)
+      .forEach((item) => void removeMealPlanItem(item.id));
   };
 
   const toggleSave = (recipe: Recommendation) => {
+    if (!canSave) return;
     if (isMealSaved(profile?.settings.savedMeals, recipe.id)) {
       void unsaveMeal(recipe.id);
       return;
     }
     void saveMeal(recipe.id, defaultSlotForRecipe(recipe));
   };
+
+  if (!canView('mealPlan')) {
+    return (
+      <Screen stackHeader backgroundColor={colors.surface}>
+        <ThemedText variant="body" muted>
+          This meal plan isn't shared with you.
+        </ThemedText>
+      </Screen>
+    );
+  }
 
   if (!profile) {
     return (
@@ -141,7 +158,7 @@ export default function MealPlanScreen() {
                   router.back();
                   return;
                 }
-                router.replace('/(tabs)');
+                replace('/(tabs)');
               }}
               hitSlop={8}
               style={styles.headerBack}
@@ -155,21 +172,10 @@ export default function MealPlanScreen() {
               />
             </Pressable>
           ),
-          headerRight: () => (
-            <Pressable
-              onPress={() => setSavedOpen(true)}
-              hitSlop={8}
-              style={styles.headerHeart}
-              accessibilityRole="button"
-              accessibilityLabel={copy.curatedMeals.savedMeals}
-            >
-              <HeartIcon
-                filled={savedMeals.length > 0}
-                size={16}
-                style={styles.headerHeartIcon}
-              />
-            </Pressable>
-          ),
+          ...savedMealsHeaderOptions({
+            savedCount: savedMeals.length,
+            onOpenSaved: canSave ? () => setSavedSheet('view') : undefined,
+          }),
         }}
       />
       <Screen stackHeader tabBarInset={false} backgroundColor={colors.surface}>
@@ -181,196 +187,185 @@ export default function MealPlanScreen() {
           mealCountsByDate={planCountsByDate}
           tone="warm"
         />
-        <ThemedText variant="body" muted>
-          {copy.curatedMeals.pageIntro}
-        </ThemedText>
       </View>
 
       <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <ThemedText variant="subtitle" style={styles.sectionTitle}>
-            {formatDayPlanHeading(selectedDate)}
-          </ThemedText>
-          <Pressable
-            onPress={() => setSavedOpen(true)}
-            style={({ pressed }) => [styles.addCustom, pressed && styles.addCustomPressed]}
-            accessibilityRole="button"
-            accessibilityLabel={copy.curatedMeals.addCustom}
-          >
-            <ThemedText variant="bodySmall" style={styles.addCustomText}>
-              {copy.curatedMeals.addCustom}
-            </ThemedText>
-          </Pressable>
-        </View>
-        {planItems.length === 0 ? (
-          <Card variant="glass" style={styles.planCard}>
-            <ThemedText variant="bodySmall" muted>
-              {copy.curatedMeals.emptyDay}
-            </ThemedText>
-          </Card>
-        ) : (
-          MEAL_SLOT_OPTIONS.map((slot) => {
-            const items = planBySlot[slot];
-            if (items.length === 0) return null;
-            return (
-              <Card key={slot} variant="glass" style={styles.planCard}>
-                <ThemedText variant="labelCaps" muted>
-                  {MEAL_SLOT_LABELS[slot]}
+        <ThemedText variant="subtitle">{formatDayPlanHeading(selectedDate)}</ThemedText>
+        <Card variant="default" style={styles.planCard}>
+          {planItems.length === 0 ? (
+            <View style={styles.emptyPlan}>
+              <ThemedText variant="bodySmall" style={styles.emptyPlanText}>
+                {copy.curatedMeals.emptyDay}
+              </ThemedText>
+              {planEditable ? (
+              <Pressable
+                onPress={() => setSavedSheet('add')}
+                style={({ pressed }) => [styles.addCustom, pressed && styles.addCustomPressed]}
+                accessibilityRole="button"
+                accessibilityLabel={copy.curatedMeals.addCustom}
+              >
+                <ThemedText variant="bodySmall" style={styles.addCustomText}>
+                  {copy.curatedMeals.addCustom}
                 </ThemedText>
-                {items.map((item) => {
-                  if (isCustomPlanItem(item) && item.customTitle) {
-                    return (
-                      <CustomPlanRow
-                        key={item.id}
-                        title={item.customTitle}
-                        onRemove={() => void removeMealPlanItem(item.id)}
-                      />
-                    );
-                  }
-                  const recipe = item.recipeId
-                    ? getHydratedRecipeById(item.recipeId, profile)
-                    : undefined;
-                  if (!recipe) return null;
+              </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <>
+              <View style={styles.planBody}>
+                {MEAL_SLOT_OPTIONS.map((slot) => {
+                  const items = planBySlot[slot];
+                  if (items.length === 0) return null;
                   return (
-                    <RecipePlanRow
-                      key={item.id}
-                      recipe={recipe}
-                      planned
-                      planDate={selectedDate}
-                      onRemove={() => void removeMealPlanItem(item.id)}
-                    />
+                    <View key={slot} style={styles.planSlot}>
+                      <ThemedText variant="labelCaps" muted>
+                        {MEAL_SLOT_LABELS[slot]}
+                      </ThemedText>
+                      {items.map((item) => {
+                        if (isCustomPlanItem(item) && item.customTitle) {
+                          return (
+                            <CustomPlanRow
+                              key={item.id}
+                              title={item.customTitle}
+                              currentSlot={item.slot}
+                              onChangeSlot={
+                                planEditable
+                                  ? (slot) => void updateMealPlanItemSlot(item.id, slot)
+                                  : undefined
+                              }
+                              onRemove={planEditable ? () => void removeMealPlanItem(item.id) : undefined}
+                            />
+                          );
+                        }
+                        const recipe = item.recipeId
+                          ? getHydratedRecipeById(item.recipeId, profile)
+                          : undefined;
+                        if (!recipe) return null;
+                        return (
+                          <RecipePlanRow
+                            key={item.id}
+                            recipe={recipe}
+                            planned
+                            planDate={selectedDate}
+                            currentSlot={item.slot}
+                            onChangeSlot={
+                              planEditable
+                                ? (slot) => void updateMealPlanItemSlot(item.id, slot)
+                                : undefined
+                            }
+                            onRemove={planEditable ? () => void removeMealPlanItem(item.id) : undefined}
+                          />
+                        );
+                      })}
+                    </View>
                   );
                 })}
-              </Card>
-            );
-          })
-        )}
+              </View>
+              {planEditable ? (
+              <Pressable
+                onPress={() => setSavedSheet('add')}
+                style={({ pressed }) => [styles.addCustom, styles.addCustomAfterMeals, pressed && styles.addCustomPressed]}
+                accessibilityRole="button"
+                accessibilityLabel={copy.curatedMeals.addCustom}
+              >
+                <ThemedText variant="bodySmall" style={styles.addCustomText}>
+                  {copy.curatedMeals.addCustom}
+                </ThemedText>
+              </Pressable>
+              ) : null}
+            </>
+          )}
+        </Card>
       </View>
 
       <View style={styles.section}>
         <ThemedText variant="subtitle" style={styles.sectionTitle}>
           {copy.curatedMeals.title}
         </ThemedText>
-        {curatedReason ? (
-          <ThemedText variant="bodySmall" muted>
-            {curatedReason}
-          </ThemedText>
-        ) : null}
 
-        <Pressable
-          onPress={() => router.push('/recipes')}
-          style={({ pressed }) => [styles.browseLink, pressed && styles.browseLinkPressed]}
-          accessibilityRole="button"
-          accessibilityLabel={copy.curatedMeals.browseAllRecipes}
-        >
-          <ThemedText variant="bodySmall" style={styles.browseLinkText}>
-            {copy.curatedMeals.browseAllRecipes}
-            {totalRecipes > 0 ? ` (${totalRecipes})` : ''} →
+        <View style={styles.curatedGroup}>
+          <ThemedText variant="labelCaps" style={styles.groupHeading}>
+            {pickedHeading}
           </ThemedText>
-        </Pressable>
-
-        <View style={styles.filters}>
-          {FILTERS.map((item) => {
-            const selected = filter === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => setFilter(item.id)}
-                style={[styles.chip, selected && styles.chipSelected]}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-              >
-                <ThemedText
-                  variant="caption"
-                  numberOfLines={1}
-                  style={[styles.chipText, selected && styles.chipTextSelected]}
-                >
-                  {item.label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
+          {pickedRecipes.length === 0 ? (
+            <ThemedText variant="bodySmall" muted>
+              {copy.curatedMeals.noResults}
+            </ThemedText>
+          ) : (
+            pickedRecipes.map((recipe) => {
+              const already = plannedSlotsForRecipe(planItems, recipe.id);
+              return (
+              <RecipePlanRow
+                key={recipe.id}
+                recipe={recipe}
+                planned={isRecipePlanned(planItems, recipe.id)}
+                plannedSlots={already}
+                planDate={selectedDate}
+                saved={isMealSaved(profile.settings.savedMeals, recipe.id)}
+                onToggleSave={canSave ? () => toggleSave(recipe) : undefined}
+                onAdd={planEditable ? (slot) => handleAdd(recipe, slot) : undefined}
+                onRemove={planEditable && already.length > 0 ? () => handleRemoveFromPlan(recipe.id) : undefined}
+              />
+              );
+            })
+          )}
         </View>
 
-        {visibleRecipes.length === 0 ? (
-          <ThemedText variant="bodySmall" muted>
-            {copy.curatedMeals.noResults}
-          </ThemedText>
-        ) : filter === 'all' && curatedBySlot ? (
-          MEAL_SLOT_OPTIONS.map((slot) =>
-            curatedBySlot[slot].length === 0 ? null : (
-              <View key={slot} style={styles.curatedGroup}>
-                <ThemedText variant="labelCaps" muted>
-                  {MEAL_SLOT_LABELS[slot]}
-                </ThemedText>
-                {curatedBySlot[slot].map((recipe) => (
-                  <RecipePlanRow
-                    key={`${slot}-${recipe.id}`}
-                    recipe={recipe}
-                    planned={isRecipePlanned(planItems, recipe.id)}
-                    planDate={selectedDate}
-                    saved={isMealSaved(profile.settings.savedMeals, recipe.id)}
-                    onToggleSave={() => toggleSave(recipe)}
-                    onAdd={() => handleAdd(recipe)}
-                  />
-                ))}
-              </View>
-            )
-          )
-        ) : (
-          visibleRecipes.map((recipe) => (
-            <RecipePlanRow
-              key={recipe.id}
-              recipe={recipe}
-              planned={isRecipePlanned(planItems, recipe.id)}
-              planDate={selectedDate}
-              saved={isMealSaved(profile.settings.savedMeals, recipe.id)}
-              onToggleSave={() => toggleSave(recipe)}
-              onAdd={() => handleAdd(recipe)}
-            />
-          ))
-        )}
+        {otherRecipes.length > 0 ? (
+          <View style={[styles.curatedGroup, styles.otherGroup]}>
+            <ThemedText variant="labelCaps" style={styles.groupHeading}>
+              {copy.curatedMeals.browseOtherMeals}
+            </ThemedText>
+            {otherRecipes.map((recipe) => {
+              const already = plannedSlotsForRecipe(planItems, recipe.id);
+              return (
+              <RecipePlanRow
+                key={recipe.id}
+                recipe={recipe}
+                planned={isRecipePlanned(planItems, recipe.id)}
+                plannedSlots={already}
+                planDate={selectedDate}
+                saved={isMealSaved(profile.settings.savedMeals, recipe.id)}
+                onToggleSave={canSave ? () => toggleSave(recipe) : undefined}
+                onAdd={planEditable ? (slot) => handleAdd(recipe, slot) : undefined}
+                onRemove={planEditable && already.length > 0 ? () => handleRemoveFromPlan(recipe.id) : undefined}
+              />
+              );
+            })}
+          </View>
+        ) : null}
       </View>
 
-      <AddToPlanSheet
-        visible={pendingRecipe != null}
-        recipe={pendingRecipe}
-        plannedSlots={pendingRecipe ? plannedSlotsForRecipe(planItems, pendingRecipe.id) : []}
-        onSelect={(slot) => {
-          if (!pendingRecipe) return;
-          void addMealPlanItem(pendingRecipe.id, slot, selectedDate);
-          setPendingRecipe(null);
-        }}
-        onClose={() => setPendingRecipe(null)}
-      />
-      <AddCustomMealSheet
-        visible={customOpen}
-        onAdd={(title, slot) => {
-          void addCustomMealPlanItem(title, slot, selectedDate);
-          setCustomOpen(false);
-        }}
-        onClose={() => setCustomOpen(false)}
-      />
       <SavedMealsSheet
-        visible={savedOpen}
+        visible={savedSheet != null}
+        mode={savedSheet === 'add' ? 'add' : 'view'}
         profile={profile}
         savedMeals={savedMeals}
         plannedRecipeIds={planItems
           .map((item) => item.recipeId)
           .filter((id): id is string => Boolean(id))}
-        onAdd={(meal) => {
-          if (meal.recipeId) {
-            void addMealPlanItem(meal.recipeId, meal.defaultSlot, selectedDate);
-          } else if (meal.customTitle) {
-            void addCustomMealPlanItem(meal.customTitle, meal.defaultSlot, selectedDate);
-          }
-        }}
+        planDate={selectedDate}
+        getPlannedSlots={(recipeId) => plannedSlotsForRecipe(planItems, recipeId)}
+        onAdd={
+          savedSheet === 'add' && planEditable
+            ? (meal, slot) => {
+                if (meal.recipeId) {
+                  void addMealPlanItem(meal.recipeId, slot, selectedDate);
+                } else if (meal.customTitle) {
+                  void addCustomMealPlanItem(meal.customTitle, slot, selectedDate);
+                }
+              }
+            : undefined
+        }
+        onAddCustom={
+          savedSheet === 'add' && planEditable
+            ? (title, slot) => {
+                void addCustomMealPlanItem(title, slot, selectedDate);
+              }
+            : undefined
+        }
         onUnsave={(recipeId) => void unsaveMeal(recipeId)}
-        onTypeMeal={() => {
-          setSavedOpen(false);
-          setCustomOpen(true);
-        }}
-        onClose={() => setSavedOpen(false)}
+        onClose={() => setSavedSheet(null)}
       />
       </Screen>
     </>
@@ -387,28 +382,32 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.lg,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
   sectionTitle: {
     flex: 1,
   },
-  browseLink: {
-    alignSelf: 'flex-start',
-    paddingVertical: spacing.xs,
-  },
-  browseLinkPressed: {
-    opacity: 0.85,
-  },
-  browseLinkText: {
-    color: colors.accent,
-    fontWeight: '500',
-  },
   planCard: {
+    minHeight: 220,
     gap: spacing.sm,
+    backgroundColor: '#F6F1FE',
+    borderColor: '#E6D9FE',
+  },
+  planBody: {
+    gap: spacing.sm,
+  },
+  planSlot: {
+    gap: spacing.sm,
+  },
+  emptyPlan: {
+    flex: 1,
+    minHeight: 188,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
+  },
+  emptyPlanText: {
+    color: 'rgba(47, 47, 47, 0.48)',
+    textAlign: 'center',
   },
   headerBack: {
     width: 32,
@@ -416,61 +415,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerHeart: {
-    width: 32,
-    height: 32,
-    marginRight: spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerHeartIcon: {
-    marginTop: 1,
-  },
   addCustom: {
-    paddingVertical: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
+    alignSelf: 'center',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.text,
     backgroundColor: colors.surface,
+  },
+  addCustomAfterMeals: {
+    marginTop: spacing.md - 8,
+    marginBottom: 2,
   },
   addCustomPressed: {
     opacity: 0.8,
   },
   addCustomText: {
-    color: colors.accent,
-    fontWeight: '500',
-  },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.xs,
-  },
-  chip: {
-    alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 7,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  chipText: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  chipSelected: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentLight,
-  },
-  chipTextSelected: {
-    color: colors.accentDark,
+    color: colors.text,
     fontWeight: '500',
   },
   curatedGroup: {
     gap: spacing.sm,
     paddingTop: spacing.xs,
+    alignItems: 'stretch',
+  },
+  otherGroup: {
+    paddingTop: spacing.lg,
+  },
+  groupHeading: {
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 1.8,
+    color: 'rgba(47, 47, 47, 0.78)',
+    textAlign: 'left',
+    alignSelf: 'stretch',
   },
 });

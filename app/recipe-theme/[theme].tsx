@@ -1,23 +1,24 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Screen } from '@/src/components/layout/Screen';
 import {
-  RecipeBrowseStackHeader,
-  RecipeBrowseView,
+    RecipeBrowseStackHeader,
+    RecipeBrowseView,
 } from '@/src/components/meals/RecipeBrowseView';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
 import { colors } from '@/src/constants/design';
-import { useBioTwinStore } from '@/src/features/bio-twin/store';
 import { parseLocalDateKey } from '@/src/features/home/check-in-constants';
 import { getRecipeCatalog, getSavedMeals } from '@/src/features/meals/recipe-catalog';
+import { useCompanionAccess, useDashboardProfile } from '@/src/features/support-circle/mode';
+import { appReplace } from '@/src/lib/app-router';
 import {
-  CRAVING_TASTE_OPTIONS,
-  isRecipeThemeId,
-  recipeMatchesCraving,
-  recipeMatchesTheme,
-  type CravingTaste,
+    CRAVING_TASTE_OPTIONS,
+    isRecipeThemeId,
+    recipeMatchesCraving,
+    recipeMatchesTheme,
+    type CravingTaste,
 } from '@/src/features/meals/recipe-themes';
 
 const CRAVING_CHIPS: { id: 'all' | CravingTaste; label: string }[] = [
@@ -35,14 +36,16 @@ export default function RecipeThemeScreen() {
     date?: string | string[];
   }>();
   const themeId = firstParam(themeParam);
-  const profile = useBioTwinStore((s) => s.profile);
+  const profile = useDashboardProfile();
+  const { canView } = useCompanionAccess();
+  const canSave = canView('mealPlan');
   const planDate = parseLocalDateKey(firstParam(dateParam) ?? '') ?? new Date();
   const [craving, setCraving] = useState<'all' | CravingTaste>('all');
   const [savedOpen, setSavedOpen] = useState(false);
 
   useEffect(() => {
     if (themeId && !isRecipeThemeId(themeId)) {
-      router.replace('/recipes');
+      appReplace('/recipes');
     }
   }, [themeId]);
 
@@ -73,11 +76,11 @@ export default function RecipeThemeScreen() {
           title,
           ...RecipeBrowseStackHeader({
             savedCount: savedMeals.length,
-            onOpenSaved: () => setSavedOpen(true),
+            onOpenSaved: canSave ? () => setSavedOpen(true) : undefined,
           }),
         }}
       />
-      <Screen stackHeader tabBarInset={false} backgroundColor={colors.surface} showScrollIndicator>
+      <Screen scroll={false} stackHeader tabBarInset={false} backgroundColor={colors.surface}>
         <RecipeBrowseView
           profile={profile}
           recipes={recipes}

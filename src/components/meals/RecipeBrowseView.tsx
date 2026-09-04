@@ -1,25 +1,25 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AddToPlanSheet } from '@/src/components/meals/AddToPlanSheet';
-import { HeartIcon } from '@/src/components/meals/HeartIcon';
 import { RecipePlanRow } from '@/src/components/meals/RecipePlanRow';
 import { SavedMealsSheet } from '@/src/components/meals/SavedMealsSheet';
+import { savedMealsHeaderOptions } from '@/src/components/meals/saved-meals-header';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
 import { colors, fonts, radius, spacing } from '@/src/constants/design';
-import { useBioTwinStore } from '@/src/features/bio-twin/store';
 import {
-  defaultSlotForRecipe,
-  filterRecipesByQuery,
-  getMealPlanItems,
-  getSavedMeals,
-  isMealSaved,
-  plannedSlotsForRecipe,
-  recipeSlots,
+    defaultSlotForRecipe,
+    filterRecipesByQuery,
+    getMealPlanItems,
+    getSavedMeals,
+    isMealSaved,
+    plannedSlotsForRecipe,
 } from '@/src/features/meals/recipe-catalog';
+import { useCompanionAccess, useDashboardMealActions } from '@/src/features/support-circle/mode';
+import { appReplace } from '@/src/lib/app-router';
 import type { BioDigitalTwin, Recommendation } from '@/src/types';
 
 export interface RecipeBrowseChip {
@@ -46,7 +46,7 @@ export function RecipeBrowseStackHeader({
   onOpenSaved,
 }: {
   savedCount: number;
-  onOpenSaved: () => void;
+  onOpenSaved?: () => void;
 }) {
   return {
     headerLeft: () => (
@@ -56,7 +56,7 @@ export function RecipeBrowseStackHeader({
             router.back();
             return;
           }
-          router.replace('/(tabs)');
+          appReplace('/(tabs)');
         }}
         hitSlop={8}
         style={recipeBrowseStyles.headerBack}
@@ -70,17 +70,10 @@ export function RecipeBrowseStackHeader({
         />
       </Pressable>
     ),
-    headerRight: () => (
-      <Pressable
-        onPress={onOpenSaved}
-        hitSlop={8}
-        style={recipeBrowseStyles.headerHeart}
-        accessibilityRole="button"
-        accessibilityLabel={copy.curatedMeals.savedMeals}
-      >
-        <HeartIcon filled={savedCount > 0} size={18} style={recipeBrowseStyles.headerHeartIcon} />
-      </Pressable>
-    ),
+    ...savedMealsHeaderOptions({
+      savedCount,
+      onOpenSaved,
+    }),
   };
 }
 
@@ -97,26 +90,16 @@ export function RecipeBrowseView({
   leading,
   header,
 }: RecipeBrowseViewProps) {
-  const addMealPlanItem = useBioTwinStore((s) => s.addMealPlanItem);
-  const saveMeal = useBioTwinStore((s) => s.saveMeal);
-  const unsaveMeal = useBioTwinStore((s) => s.unsaveMeal);
+  const { canEdit, canView } = useCompanionAccess();
+  const planEditable = canEdit('mealPlan');
+  const canSave = canView('mealPlan');
+  const { addMealPlanItem, removeMealPlanItem, saveMeal, unsaveMeal } = useDashboardMealActions();
   const [query, setQuery] = useState('');
-  const [pendingRecipe, setPendingRecipe] = useState<Recommendation | null>(null);
 
+  const insets = useSafeAreaInsets();
   const planItems = getMealPlanItems(profile, planDate);
   const savedMeals = getSavedMeals(profile);
   const visible = useMemo(() => filterRecipesByQuery(recipes, query), [recipes, query]);
-
-  const handleAdd = (recipe: Recommendation) => {
-    const slots = recipeSlots(recipe);
-    const already = plannedSlotsForRecipe(planItems, recipe.id);
-    const remaining = slots.filter((item) => !already.includes(item));
-    if (remaining.length <= 1) {
-      void addMealPlanItem(recipe.id, remaining[0] ?? defaultSlotForRecipe(recipe), planDate);
-      return;
-    }
-    setPendingRecipe(recipe);
-  };
 
   const toggleSave = (recipe: Recommendation) => {
     if (isMealSaved(profile.settings.savedMeals, recipe.id)) {
@@ -127,95 +110,121 @@ export function RecipeBrowseView({
   };
 
   return (
-    <>
-      {leading}
+    <View style={styles.page}>
+      <FlatList
+        style={styles.scroll}
+        data={visible}
+        keyExtractor={(recipe) => recipe.id}
+        renderItem={({ item: recipe }) => {
+          const already = plannedSlotsForRecipe(planItems, recipe.id);
+          return (
+          <View style={styles.row}>
+            <RecipePlanRow
+              recipe={recipe}
+              planDate={planDate}
+              plannedSlots={already}
+              saved={isMealSaved(profile.settings.savedMeals, recipe.id)}
+              onToggleSave={canSave ? () => toggleSave(recipe) : undefined}
+              onAdd={planEditable ? (slot) => void addMealPlanItem(recipe.id, slot, planDate) : undefined}
+              onRemove={
+                planEditable && already.length > 0
+                  ? () => {
+                      planItems
+                        .filter((item) => item.recipeId === recipe.id)
+                        .forEach((item) => void removeMealPlanItem(item.id));
+                    }
+                  : undefined
+              }
+            />
+          </View>
+          );
+        }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator
+        initialNumToRender={10}
+        windowSize={8}
+        contentContainerStyle={[
+          styles.list,
+          { paddingBottom: insets.bottom + spacing.xl },
+        ]}
+        ListHeaderComponent={
+          <View>
+            {leading}
 
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={copy.recipes.searchPlaceholder}
-        placeholderTextColor={colors.textLight}
-        style={styles.search}
-        autoCorrect={false}
-        autoCapitalize="none"
-        clearButtonMode="while-editing"
-        accessibilityLabel={copy.recipes.searchPlaceholder}
-      />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={copy.recipes.searchPlaceholder}
+              placeholderTextColor={colors.textLight}
+              style={styles.search}
+              autoCorrect={false}
+              autoCapitalize="none"
+              clearButtonMode="while-editing"
+              accessibilityLabel={copy.recipes.searchPlaceholder}
+            />
 
-      {header}
+            {header}
 
-      {chips && chips.length > 0 ? (
-        <View style={[styles.filters, chipLayout === 'wrap' && styles.filtersWrap]}>
-          {chips.map((item) => {
-            const selected = selectedChip === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => onSelectChip?.(item.id)}
-                style={[
-                  styles.chip,
-                  chipLayout === 'wrap' && styles.chipCompact,
-                  selected && styles.chipSelected,
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-              >
-                <ThemedText
-                  variant="caption"
-                  numberOfLines={1}
-                  style={[styles.chipText, selected && styles.chipTextSelected]}
-                >
-                  {item.label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
-      <View style={styles.list}>
-        {visible.length === 0 ? (
+            {chips && chips.length > 0 ? (
+              <View style={[styles.filters, chipLayout === 'wrap' && styles.filtersWrap]}>
+                {chips.map((item) => {
+                  const selected = selectedChip === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => onSelectChip?.(item.id)}
+                      style={[
+                        styles.chip,
+                        chipLayout === 'wrap' && styles.chipCompact,
+                        selected && styles.chipSelected,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <ThemedText
+                        variant="caption"
+                        numberOfLines={1}
+                        style={[styles.chipText, selected && styles.chipTextSelected]}
+                      >
+                        {item.label}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
           <ThemedText variant="bodySmall" muted>
             {copy.recipes.noResults}
           </ThemedText>
-        ) : (
-          visible.map((recipe) => (
-            <RecipePlanRow
-              key={recipe.id}
-              recipe={recipe}
-              planDate={planDate}
-              saved={isMealSaved(profile.settings.savedMeals, recipe.id)}
-              onToggleSave={() => toggleSave(recipe)}
-              onAdd={() => handleAdd(recipe)}
-            />
-          ))
-        )}
-      </View>
-
-      <AddToPlanSheet
-        visible={pendingRecipe != null}
-        recipe={pendingRecipe}
-        plannedSlots={pendingRecipe ? plannedSlotsForRecipe(planItems, pendingRecipe.id) : []}
-        onSelect={(slot) => {
-          if (!pendingRecipe) return;
-          void addMealPlanItem(pendingRecipe.id, slot, planDate);
-          setPendingRecipe(null);
-        }}
-        onClose={() => setPendingRecipe(null)}
+        }
       />
+
       <SavedMealsSheet
         visible={savedOpen}
         profile={profile}
         savedMeals={savedMeals}
-        onAdd={(meal) => {
-          if (meal.recipeId) {
-            void addMealPlanItem(meal.recipeId, meal.defaultSlot, planDate);
-          }
-        }}
+        planDate={planDate}
+        plannedRecipeIds={planItems
+          .map((item) => item.recipeId)
+          .filter((id): id is string => Boolean(id))}
+        getPlannedSlots={(recipeId) => plannedSlotsForRecipe(planItems, recipeId)}
+        onAdd={
+          planEditable
+            ? (meal, slot) => {
+                if (meal.recipeId) {
+                  void addMealPlanItem(meal.recipeId, slot, planDate);
+                }
+              }
+            : undefined
+        }
         onUnsave={(recipeId) => void unsaveMeal(recipeId)}
         onClose={onCloseSaved}
       />
-    </>
+    </View>
   );
 }
 
@@ -226,20 +235,11 @@ export const recipeBrowseStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerHeart: {
-    width: 32,
-    height: 32,
-    marginRight: spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerHeartIcon: {
-    marginTop: 1,
-  },
 });
 
 const styles = StyleSheet.create({
   search: {
+    minHeight: 48,
     borderWidth: 1,
     borderColor: 'rgba(149, 122, 103, 0.58)',
     borderRadius: radius.full,
@@ -266,21 +266,25 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   chip: {
+    minHeight: 48,
     alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 7,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   chipCompact: {
+    minHeight: 48,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: spacing.xs + 2,
   },
   chipText: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 18,
   },
   chipSelected: {
     borderColor: colors.accent,
@@ -290,7 +294,16 @@ const styles = StyleSheet.create({
     color: colors.accentDark,
     fontWeight: '500',
   },
+  page: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
   list: {
-    gap: spacing.sm,
+    flexGrow: 1,
+  },
+  row: {
+    marginBottom: spacing.sm,
   },
 });

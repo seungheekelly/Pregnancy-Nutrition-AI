@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { colors, radius, spacing } from '@/src/constants/design';
+import { colors, panel, spacing } from '@/src/constants/design';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { globalDisclaimer } from '@/src/lib/medical/content';
 
@@ -21,7 +21,7 @@ export function Disclaimer({ compact, text }: DisclaimerProps) {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.sm,
+    ...panel,
     padding: spacing.sm + 2,
     borderWidth: 1,
     borderColor: colors.border,

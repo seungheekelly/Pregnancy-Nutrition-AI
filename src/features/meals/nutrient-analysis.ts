@@ -1,63 +1,27 @@
 import { buildDayMealEntries, type MealEntryView } from '@/src/features/meals/day-log';
 import {
-  LABEL_TO_NUTRIENT_ID,
-  MACRO_IDS,
-  NUTRIENT_DEFINITIONS,
-  SHORTFALL_RATIO,
-  SHORTFALL_SUGGESTIONS,
-  TIER1_MICRO_IDS,
-  type MacroNutrientId,
-  type NutrientId,
-  type NutrientSuggestion,
-  type Tier1MicroId,
+    MACRO_IDS,
+    NUTRIENT_DEFINITIONS,
+    SHORTFALL_RATIO,
+    SHORTFALL_SUGGESTIONS,
+    TIER1_MICRO_IDS,
+    parseNutrientValue,
+    type MacroNutrientId,
+    type NutrientAmount,
+    type NutrientId,
+    type NutrientSuggestion,
+    type Tier1MicroId,
 } from '@/src/features/meals/nutrient-reference';
 import type { MealLog, Trimester } from '@/src/types';
 
-export interface NutrientAmount {
-  id: NutrientId;
-  label: string;
-  value: number;
-  unit: string;
-  display: string;
-}
+export {
+  isAbundantNutrient,
+  normalizeNutrientAmountToTargetUnit,
+  parseNutrientValue,
+  type NutrientAmount,
+} from '@/src/features/meals/nutrient-reference';
 
 export type DayNutrientTotals = Partial<Record<NutrientId, NutrientAmount>>;
-
-export function parseNutrientValue(amount: string, label: string): NutrientAmount | null {
-  const match = amount.match(/~?\s*([\d.]+)\s*(\S+)/);
-  if (!match) return null;
-
-  const nutrientId = LABEL_TO_NUTRIENT_ID[label];
-  if (!nutrientId) return null;
-
-  const def = NUTRIENT_DEFINITIONS[nutrientId];
-  return {
-    id: nutrientId,
-    label: def.label,
-    value: parseFloat(match[1]),
-    unit: match[2],
-    display: `${match[1]} ${match[2]}`,
-  };
-}
-
-/** Convert parsed amount into the same unit as the nutrient daily target. */
-export function normalizeNutrientAmountToTargetUnit(
-  id: NutrientId,
-  value: number,
-  unit: string
-): number {
-  const normalizedUnit = unit.toLowerCase();
-  if (id === 'dha' && normalizedUnit === 'g') return value * 1000;
-  return value;
-}
-
-/** Meal contributes ≥10% of daily target — worth tagging on recipe cards. */
-export function isAbundantNutrient(id: NutrientId, value: number, unit: string): boolean {
-  const target = NUTRIENT_DEFINITIONS[id].dailyTarget;
-  if (!target || target <= 0) return false;
-  const normalized = normalizeNutrientAmountToTargetUnit(id, value, unit);
-  return normalized >= target * 0.1;
-}
 
 export function aggregateDayTotals(entries: MealEntryView[]): DayNutrientTotals {
   const totals: DayNutrientTotals = {};

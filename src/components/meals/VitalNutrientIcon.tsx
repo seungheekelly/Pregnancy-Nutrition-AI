@@ -38,11 +38,27 @@ function FishIcon({ color, size = 16 }: { color: string; size?: number }) {
   );
 }
 
+/** Matches the web preview `fitness_center` dumbbell used for calcium. */
+function DumbbellIcon({ color, size = 16 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityLabel="Calcium">
+      <Path
+        fill={color}
+        d="M20.57 14.86 22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"
+      />
+    </Svg>
+  );
+}
+
 export function VitalNutrientIcon({ id, size = 14, color }: VitalNutrientIconProps) {
   const tint = color ?? VITAL_NUTRIENT_COLORS[id];
 
   if (id === 'dha') {
     return <FishIcon color={tint} size={size} />;
+  }
+
+  if (id === 'calcium') {
+    return <DumbbellIcon color={tint} size={size} />;
   }
 
   const icon = VITAL_NUTRIENT_ICONS[id];

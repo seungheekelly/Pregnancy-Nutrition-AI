@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { Screen } from '@/src/components/layout/Screen';
@@ -10,14 +10,11 @@ import { Disclaimer } from '@/src/components/ui/Disclaimer';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, spacing } from '@/src/constants/design';
 import { useBioTwinStore } from '@/src/features/bio-twin/store';
-import { useOnboardingStore } from '@/src/features/onboarding/store';
-import { scheduleHydrationReminders } from '@/src/features/hydration/service';
 import { connectWearable } from '@/src/features/wearables/service';
 
 export default function SettingsScreen() {
   const profile = useBioTwinStore((s) => s.profile);
   const updateSettings = useBioTwinStore((s) => s.updateSettings);
-  const loadFromBioTwinProfile = useOnboardingStore((s) => s.loadFromBioTwinProfile);
 
   const [wearableStatus, setWearableStatus] = useState('Not connected');
 
@@ -30,17 +27,6 @@ export default function SettingsScreen() {
       </Screen>
     );
   }
-
-  const handleHydrationToggle = async (value: boolean) => {
-    await updateSettings({ hydrationReminderEnabled: value });
-    await scheduleHydrationReminders(value);
-    if (value) {
-      Alert.alert(
-        'Hydration reminders on',
-        'Gentle check-ins throughout the day. Tap Yes when you have had something to drink. No tracking, no streaks.'
-      );
-    }
-  };
 
   const handleGoodEnoughToggle = async (value: boolean) => {
     await updateSettings({ goodEnoughModeEnabled: value });
@@ -62,44 +48,11 @@ export default function SettingsScreen() {
       </ThemedText>
 
       <Card style={styles.section}>
-        <ThemedText variant="body">Your profile</ThemedText>
-        <ThemedText variant="bodySmall" muted>
-          Update your name, health details, and preferences.
-        </ThemedText>
-        <Button
-          title="Edit profile"
-          variant="secondary"
-          onPress={() => {
-            loadFromBioTwinProfile(profile);
-            router.push('/(onboarding)/review-profile');
-          }}
-        />
-      </Card>
-
-      <Card style={styles.section}>
         <ThemedText variant="body">Convex backend</ThemedText>
         <ThemedText variant="bodySmall" muted>
           Cloud sync and server functions for Mothered.
         </ThemedText>
         <ConvexConnectionStatus />
-      </Card>
-
-      <Card style={styles.section}>
-        <View style={styles.row}>
-          <View style={styles.rowText}>
-            <ThemedText variant="body">Hydration reminders</ThemedText>
-            <ThemedText variant="bodySmall" muted>
-              Gentle check-ins on your home screen. No measuring, no guilt.
-            </ThemedText>
-          </View>
-          <Switch
-            value={profile.settings.hydrationReminderEnabled}
-            onValueChange={handleHydrationToggle}
-            trackColor={{ true: colors.accentLight, false: colors.border }}
-            thumbColor={profile.settings.hydrationReminderEnabled ? colors.accent : colors.textLight}
-          />
-        </View>
-        <Button title="Hydration guide" variant="ghost" onPress={() => router.push('/hydration-guide')} />
       </Card>
 
       <Card style={styles.section}>
@@ -124,7 +77,7 @@ export default function SettingsScreen() {
           <View style={styles.rowText}>
             <ThemedText variant="body">Partner view</ThemedText>
             <ThemedText variant="bodySmall" muted>
-              Read-only summary for your support person
+              A simple read-only preview of how to help today
             </ThemedText>
           </View>
           <Switch
@@ -148,8 +101,8 @@ export default function SettingsScreen() {
       </Card>
 
       <View style={styles.links}>
-        <Button title="Style guide" variant="ghost" onPress={() => router.push('/style-guide')} />
-        <Button title="Glass style guide" variant="ghost" onPress={() => router.push('/style-guide-glass')} />
+        <Button title="Hydration guide" variant="ghost" onPress={() => router.push('/hydration-guide')} />
+        <Button title="Style guide" variant="ghost" onPress={() => router.push('/style-guide-glass')} />
         <Button title="Prep for appointment" variant="secondary" onPress={() => router.push('/clinician-export')} />
         <Button title="Translate my chart" variant="ghost" onPress={() => router.push('/chart-translate')} />
       </View>

@@ -4,24 +4,64 @@ import {
     Lato_700Bold,
 } from '@expo-google-fonts/lato';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { LogBox, Platform, Pressable, View } from 'react-native';
 import 'react-native-reanimated';
+
+import { tryDevReload } from '@/src/lib/dev-reload';
+import { installWebPhotoEscape } from '@/src/lib/web-photo-escape';
+import { ThemedText } from '@/src/components/ui/ThemedText';
 
 import { MobilePreviewFrame } from '@/src/components/layout/MobilePreviewFrame';
 import { StatusBarChrome } from '@/src/components/layout/StatusBarChrome';
 import { AppConvexProvider } from '@/src/components/providers/AppConvexProvider';
 import { colors, palette } from '@/src/constants/design';
+import { bootstrapAccounts } from '@/src/features/auth/service';
 import { useBioTwinStore } from '@/src/features/bio-twin/store';
+import { useCompanionModeStore } from '@/src/features/support-circle/mode';
 import { stackScreenOptions } from '@/src/lib/navigation-options';
 import { getDatabase } from '@/src/lib/storage/database';
 
-export { ErrorBoundary } from 'expo-router';
+export function ErrorBoundary({
+  error,
+  retry,
+}: {
+  error: Error;
+  retry: () => Promise<void>;
+}) {
+  useEffect(() => {
+    tryDevReload(error);
+  }, [error]);
+
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 32, backgroundColor: palette.cream, gap: 16 }}>
+      <ThemedText variant="title">Something went wrong</ThemedText>
+      <ThemedText variant="body" muted>
+        {error.message}
+      </ThemedText>
+      <Pressable onPress={() => void retry()} accessibilityRole="button">
+        <ThemedText variant="body" style={{ color: colors.accent }}>
+          Try again
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
 
 SplashScreen.preventAutoHideAsync();
+
+if (__DEV__) {
+  LogBox.ignoreLogs([
+    'Require cycle:',
+    '"shadow*" style props are deprecated',
+    '"textShadow*" style props are deprecated',
+    'props.pointerEvents is deprecated',
+    '[expo-notifications] Listening to push token changes',
+  ]);
+}
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -31,11 +71,18 @@ export default function RootLayout() {
     Lato_700Bold,
     Huninn_400Regular,
   });
+  const pathname = usePathname();
   const initialize = useBioTwinStore((s) => s.initialize);
+  const hydrateCompanion = useCompanionModeStore((s) => s.hydrate);
 
   useEffect(() => {
     if (error) throw error;
   }, [error]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    return installWebPhotoEscape();
+  }, []);
 
   useEffect(() => {
     async function init() {
@@ -43,6 +90,11 @@ export default function RootLayout() {
         await getDatabase();
       } catch (e) {
         console.error('Database init failed:', e);
+      }
+      try {
+        await bootstrapAccounts();
+      } catch (e) {
+        console.error('Account bootstrap failed:', e);
       }
       try {
         await initialize();
@@ -56,6 +108,13 @@ export default function RootLayout() {
     }
     if (loaded) init();
   }, [loaded, initialize]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    void hydrateCompanion(pathname).catch((e) => {
+      console.error('Companion session init failed:', e);
+    });
+  }, [loaded, pathname, hydrateCompanion]);
 
   if (!loaded) {
     return (
@@ -74,8 +133,30 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.cream } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(onboarding)" options={{ contentStyle: { backgroundColor: 'transparent' } }} />
-        <Stack.Screen name="(tabs)" options={{ contentStyle: { backgroundColor: colors.surface } }} />
+        <Stack.Screen
+          name="(tabs)"
+          options={{
+            contentStyle: { backgroundColor: 'transparent' },
+            scrollEdgeEffects: {
+              bottom: 'hidden',
+              top: 'hidden',
+              left: 'hidden',
+              right: 'hidden',
+            },
+            unstable_nativeProps: {
+              disableBottomInsetApplication: true,
+            },
+          }}
+        />
         <Stack.Screen name="settings" options={stackScreenOptions('Settings')} />
+        <Stack.Screen
+          name="support-circle"
+          options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
+        />
+        <Stack.Screen name="companion" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="companion-preview" options={stackScreenOptions('Companion', 'Back')} />
+        <Stack.Screen name="companion-join" options={{ headerShown: false }} />
+        <Stack.Screen name="download" options={stackScreenOptions('Get Mothered', 'Back')} />
         <Stack.Screen name="grocery-list" options={stackScreenOptions('Grocery List', 'Back')} />
         <Stack.Screen name="chart-translate" options={stackScreenOptions('Translate My Chart', 'Back')} />
         <Stack.Screen name="partner-view" options={stackScreenOptions('Partner View', 'Back')} />
@@ -119,7 +200,7 @@ export default function RootLayout() {
         <Stack.Screen name="style-guide" options={stackScreenOptions('Style Guide')} />
         <Stack.Screen
           name="style-guide-glass"
-          options={{ headerShown: false, contentStyle: { backgroundColor: '#FFF7F1' } }}
+          options={{ headerShown: false, contentStyle: { backgroundColor: '#FFFFFF' } }}
         />
         </Stack>
         </View>

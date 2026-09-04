@@ -1,4 +1,10 @@
-import type { CheckInSymptomEntry, CheckInSymptomTag, DailyFeeling, SymptomSeverity } from '@/src/types';
+import type {
+    BioDigitalTwin,
+    CheckInSymptomEntry,
+    CheckInSymptomTag,
+    DailyFeeling,
+    SymptomSeverity,
+} from '@/src/types';
 
 export const FEELING_OPTIONS: { value: DailyFeeling; label: string }[] = [
   { value: 'good', label: 'Great' },
@@ -37,7 +43,7 @@ export const SYMPTOM_TAG_OPTIONS: {
   { value: 'heartburn', label: 'Heartburn', icon: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' } },
   { value: 'insomnia', label: 'Insomnia', icon: { ios: 'moon.zzz.fill', android: 'nights_stay', web: 'nights_stay' } },
   { value: 'cramping', label: 'Cramping', icon: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' } },
-  { value: 'dizziness', label: 'Dizziness', icon: { ios: 'cyclone', android: 'sync', web: 'sync' } },
+  { value: 'dizziness', label: 'Dizziness', icon: { ios: 'arrow.triangle.2.circlepath', android: 'sync', web: 'sync' } },
   { value: 'constipation', label: 'Constipation', icon: { ios: 'hourglass', android: 'hourglass_empty', web: 'hourglass_empty' } },
   { value: 'braxton-hicks', label: 'Braxton Hicks', icon: { ios: 'waveform.path.ecg', android: 'monitor_heart', web: 'monitor_heart' } },
   { value: 'breathlessness', label: 'Breathlessness', icon: { ios: 'lungs.fill', android: 'air', web: 'air' } },
@@ -222,4 +228,44 @@ export function getYesterdayDateKey(): string {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   return getLocalDateKey(yesterday);
+}
+
+export const SYMPTOM_HISTORY_DAYS = 7;
+
+export interface SymptomDayTotal {
+  date: string;
+  count: number;
+}
+
+export function getSymptomCountForDateKey(profile: BioDigitalTwin, dateKey: string): number {
+  return normalizeCheckInSymptoms(profile.settings.dailyCheckIns?.[dateKey]?.symptoms).length;
+}
+
+/** Daily log counts ending today, newest first. Days with nothing logged are included as 0. */
+export function getSymptomHistory(
+  profile: BioDigitalTwin,
+  days = SYMPTOM_HISTORY_DAYS,
+  from = new Date()
+): SymptomDayTotal[] {
+  const history: SymptomDayTotal[] = [];
+  for (let offset = 0; offset < days; offset++) {
+    const day = new Date(from);
+    day.setDate(day.getDate() - offset);
+    const key = getLocalDateKey(day);
+    history.push({ date: key, count: getSymptomCountForDateKey(profile, key) });
+  }
+  return history;
+}
+
+/** 'Today', 'Yesterday', then weekday plus short date for older days. */
+export function formatSymptomHistoryDay(dateKey: string, from = new Date()): string {
+  if (dateKey === getLocalDateKey(from)) return 'Today';
+
+  const yesterday = new Date(from);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (dateKey === getLocalDateKey(yesterday)) return 'Yesterday';
+
+  const parsed = parseLocalDateKey(dateKey);
+  if (!parsed) return dateKey;
+  return parsed.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }

@@ -1,22 +1,19 @@
 import { StyleSheet, View } from 'react-native';
 
-import { VitalNutrientIcon } from '@/src/components/meals/VitalNutrientIcon';
+import { NutrientTagIcon } from '@/src/components/meals/NutrientTagIcon';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { radius, spacing } from '@/src/constants/design';
 import type { RecipeNutrientTag } from '@/src/features/meals/recipe-card-tags';
-import { VITAL_MICRO_IDS, type VitalMicroId } from '@/src/features/meals/nutrient-reference';
 
 interface NutrientSourceBadgeProps {
   tag: RecipeNutrientTag;
   compact?: boolean;
   dense?: boolean;
+  /** Shifts label up 1px with extra bottom padding — logged meal cards only. */
+  nudgeText?: boolean;
 }
 
-function isVitalMicroId(id: string): id is VitalMicroId {
-  return (VITAL_MICRO_IDS as readonly string[]).includes(id);
-}
-
-export function NutrientSourceBadge({ tag, compact = false, dense = false }: NutrientSourceBadgeProps) {
+export function NutrientSourceBadge({ tag, compact = false, dense = false, nudgeText = false }: NutrientSourceBadgeProps) {
   const iconSize = dense ? 9 : compact ? 11 : 12;
 
   return (
@@ -31,10 +28,11 @@ export function NutrientSourceBadge({ tag, compact = false, dense = false }: Nut
         },
       ]}
     >
-      {isVitalMicroId(tag.id) ? (
-        <VitalNutrientIcon id={tag.id} size={iconSize} color={tag.color} />
-      ) : null}
-      <ThemedText variant="label" style={[dense && styles.denseText, { color: tag.color }]}>
+      <NutrientTagIcon id={tag.id} size={iconSize} color={tag.color} />
+      <ThemedText
+        variant="label"
+        style={[dense && styles.denseText, nudgeText && styles.nudgeText, { color: tag.color }]}
+      >
         {tag.label}
       </ThemedText>
     </View>
@@ -66,5 +64,9 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 13,
     letterSpacing: 0.1,
+  },
+  nudgeText: {
+    marginTop: -1,
+    paddingBottom: 1,
   },
 });

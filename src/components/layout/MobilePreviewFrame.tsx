@@ -1,7 +1,8 @@
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReactNode } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { APP_MODAL_HOST_ID } from '@/src/components/layout/modal-host';
+import { useCameraNavStore } from '@/src/features/meals/camera-nav';
 
 /** iPhone 15 logical size — web desktop preview only */
 const PHONE_WIDTH = 390;
@@ -32,7 +33,7 @@ export function MobilePreviewFrame({ children }: MobilePreviewFrameProps) {
 
   return (
     <View style={styles.desktop}>
-      <View style={styles.phone}>
+      <View nativeID="preview-phone" style={styles.phone}>
         <View style={styles.notch} />
         <View style={styles.screen}>
           {children}
@@ -44,6 +45,9 @@ export function MobilePreviewFrame({ children }: MobilePreviewFrameProps) {
 }
 
 function ModalHostLayer() {
+  const libraryPickerOpen = useCameraNavStore((s) => s.libraryPickerOpen);
+  if (libraryPickerOpen) return null;
+
   return (
     <div
       id={APP_MODAL_HOST_ID}
@@ -53,7 +57,7 @@ function ModalHostLayer() {
         right: 0,
         bottom: 0,
         left: 0,
-        zIndex: 200,
+        zIndex: 400,
         overflow: 'hidden',
         pointerEvents: 'none',
       }}
@@ -98,6 +102,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 18,
     borderBottomRightRadius: 18,
     zIndex: 10,
+    pointerEvents: 'none',
   },
   screen: {
     flex: 1,

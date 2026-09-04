@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useAppRouter } from '@/src/lib/app-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackChevronIcon } from '@/src/components/meals/BackChevronIcon';
@@ -16,7 +16,88 @@ import { layout, palette, radius, shadows, spacing } from '@/src/constants/desig
 import { useCameraNavStore } from '@/src/features/meals/camera-nav';
 import { detectMealFromPhoto } from '@/src/features/meals/scan-detection';
 import { useMealScanDraft } from '@/src/features/meals/scan-draft';
+import { useCompanionModeStore } from '@/src/features/support-circle/mode';
+import { dismissWebPhotoPicker } from '@/src/lib/web-photo-escape';
 import { getScreenTopPadding } from '@/src/lib/layout-insets';
+
+function dismissStuckFilePickers() {
+  dismissWebPhotoPicker();
+}
+
+async function pickPhotoFromLibrary(): Promise<ImagePicker.ImagePickerResult> {
+  if (Platform.OS !== 'web') {
+    return ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+      allowsEditing: false,
+      presentationStyle: ImagePicker.UIImagePickerPresentationStyle.FULL_SCREEN,
+    });
+  }
+
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    // Avoid accept="image/*" — on macOS that opens the Photos sheet whose X cannot
+    // dismiss inside this preview. Extensions keep the regular file chooser.
+    input.accept = '.jpg,.jpeg,.png,.webp,.gif,.heic,.heif';
+    input.setAttribute('data-meal-photo-picker', 'true');
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    input.style.width = '1px';
+    input.style.height = '1px';
+    input.style.opacity = '0';
+
+    let settled = false;
+    const settle = (result: ImagePicker.ImagePickerResult) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('focus', onWindowFocus);
+      window.removeEventListener('keydown', onKeyDown);
+      input.remove();
+      resolve(result);
+    };
+
+    const onWindowFocus = () => {
+      window.setTimeout(() => {
+        if (!input.isConnected || input.files?.length) return;
+        settle({ canceled: true, assets: null });
+      }, 350);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') settle({ canceled: true, assets: null });
+    };
+
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (!file) {
+        settle({ canceled: true, assets: null });
+        return;
+      }
+      settle({
+        canceled: false,
+        assets: [
+          {
+            uri: URL.createObjectURL(file),
+            width: 0,
+            height: 0,
+            type: 'image',
+            mimeType: file.type,
+            fileName: file.name,
+            fileSize: file.size,
+            file,
+          },
+        ],
+      });
+    });
+    input.addEventListener('cancel', () => settle({ canceled: true, assets: null }));
+
+    document.body.appendChild(input);
+    window.addEventListener('focus', onWindowFocus);
+    window.addEventListener('keydown', onKeyDown);
+    input.click();
+  });
+}
 
 type ScanMode = 'food' | 'label';
 
@@ -95,16 +176,22 @@ function ScanModePicker({
 export default function MealScanScreen() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraView>(null);
+  const companionReady = useCompanionModeStore((s) => s.ready);
+  const companionActive = useCompanionModeStore((s) => s.active);
+  const mealsAccess = useCompanionModeStore((s) => s.session?.access.meals);
+  const { push, replace } = useAppRouter();
   const [permission, requestPermission] = useCameraPermissions();
   const setDraft = useMealScanDraft((s) => s.setDraft);
   const consumeReturnTab = useCameraNavStore((s) => s.consumeReturnTab);
   const storedScanMode = useCameraNavStore((s) => s.scanMode);
   const setStoredScanMode = useCameraNavStore((s) => s.setScanMode);
+  const setLibraryPickerOpen = useCameraNavStore((s) => s.setLibraryPickerOpen);
   const [scanMode, setScanMode] = useState<ScanMode>(storedScanMode);
   const [scanning, setScanning] = useState(false);
   const [scanSource, setScanSource] = useState<'camera' | 'gallery'>('camera');
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [libraryPickerOpen, setPicking] = useState(false);
 
   const topPad = getScreenTopPadding(insets.top);
   const bottomPad = insets.bottom + layout.bottomInsetExtra + spacing.md;
@@ -121,6 +208,13 @@ export default function MealScanScreen() {
     setScanMode(storedScanMode);
   }, [storedScanMode]);
 
+  useEffect(() => {
+    if (!companionReady) return;
+    if (companionActive && mealsAccess !== 'edit') {
+      replace(mealsAccess === 'hidden' ? '/(tabs)' : '/(tabs)/meals');
+    }
+  }, [companionReady, companionActive, mealsAccess]);
+
   const handleScanModeChange = (mode: ScanMode) => {
     setScanMode(mode);
     setStoredScanMode(mode);
@@ -132,6 +226,16 @@ export default function MealScanScreen() {
     }
   }, [permission, requestPermission]);
 
+  useEffect(() => {
+    dismissStuckFilePickers();
+    setLibraryPickerOpen(false);
+    setPicking(false);
+    return () => {
+      dismissStuckFilePickers();
+      setLibraryPickerOpen(false);
+    };
+  }, [setLibraryPickerOpen]);
+
   const runDetection = async (imageUri: string, source: 'camera' | 'gallery') => {
     setScanSource(source);
     setPreviewUri(imageUri);
@@ -141,7 +245,7 @@ export default function MealScanScreen() {
     try {
       const result = await detectMealFromPhoto(imageUri, scanMode);
       setDraft(result);
-      router.push('/meal-scan-result');
+      push('/meal-scan-result');
     } catch (err) {
       setError(scanErrorMessage(err, scanMode));
     } finally {
@@ -179,7 +283,7 @@ export default function MealScanScreen() {
       await waitForPaint();
       const result = await detectMealFromPhoto(photo.uri, scanMode);
       setDraft(result);
-      router.push('/meal-scan-result');
+      push('/meal-scan-result');
     } catch (err) {
       setError(scanErrorMessage(err, scanMode));
     } finally {
@@ -189,34 +293,48 @@ export default function MealScanScreen() {
   };
 
   const handlePickFromLibrary = async () => {
-    if (scanning) return;
+    if (scanning || libraryPickerOpen) return;
     setError(null);
-    const library = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!library.granted) return;
-
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.7,
-    });
-    if (picked.canceled || !picked.assets[0]?.uri) return;
-    await runDetection(picked.assets[0].uri, 'gallery');
+    setPicking(true);
+    setLibraryPickerOpen(true);
+    await waitForPaint();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    try {
+      if (Platform.OS !== 'web') {
+        const library = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!library.granted) return;
+      }
+      const picked = await pickPhotoFromLibrary();
+      if (picked.canceled || !picked.assets[0]?.uri) return;
+      await runDetection(picked.assets[0].uri, 'gallery');
+    } finally {
+      dismissStuckFilePickers();
+      setPicking(false);
+      setLibraryPickerOpen(false);
+    }
   };
 
   const handleBack = () => {
+    if (libraryPickerOpen) {
+      dismissStuckFilePickers();
+      setPicking(false);
+      setLibraryPickerOpen(false);
+      return;
+    }
     const tab = consumeReturnTab();
     if (tab === 'index') {
-      router.replace('/(tabs)');
+      replace('/(tabs)');
       return;
     }
     if (tab === 'meals') {
-      router.replace('/(tabs)/meals');
+      replace('/(tabs)/meals');
       return;
     }
     if (tab === 'ask') {
-      router.replace('/(tabs)/ask');
+      replace('/(tabs)/ask');
       return;
     }
-    router.replace('/(tabs)/profile');
+    replace('/(tabs)/profile');
   };
 
   const backButton = (
@@ -301,7 +419,7 @@ export default function MealScanScreen() {
   if (!permission.granted) {
     return (
       <View style={styles.root}>
-        {cameraChrome}
+        {libraryPickerOpen ? null : cameraChrome}
         {scanningOverlay}
       </View>
     );
@@ -309,8 +427,10 @@ export default function MealScanScreen() {
 
   return (
     <View style={styles.root}>
-      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" mode="picture" />
-      {cameraChrome}
+      {libraryPickerOpen ? null : (
+        <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" mode="picture" />
+      )}
+      {libraryPickerOpen ? null : cameraChrome}
       {scanningOverlay}
     </View>
   );
@@ -452,7 +572,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(139, 69, 69, 0.88)',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
   },
   errorText: {
     color: palette.cream,

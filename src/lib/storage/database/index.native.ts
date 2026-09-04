@@ -93,6 +93,12 @@ async function ensureMealLogColumns(db: SQLite.SQLiteDatabase): Promise<void> {
   if (!names.has('title')) {
     await db.execAsync('ALTER TABLE meal_logs ADD COLUMN title TEXT');
   }
+  if (!names.has('recipe_id')) {
+    await db.execAsync('ALTER TABLE meal_logs ADD COLUMN recipe_id TEXT');
+  }
+  if (!names.has('nutrients_json')) {
+    await db.execAsync('ALTER TABLE meal_logs ADD COLUMN nutrients_json TEXT');
+  }
 }
 
 export async function resetDatabase(): Promise<void> {

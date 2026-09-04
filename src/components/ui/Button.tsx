@@ -47,14 +47,15 @@ export function Button({ title, variant = 'primary', size = 'md', style, titleSt
 
 const styles = StyleSheet.create({
   base: {
+    minHeight: 48,
     paddingVertical: spacing.sm + 4,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.full,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   lg: {
-    paddingVertical: spacing.md,
     paddingHorizontal: spacing.xl,
   },
   primary: {
@@ -72,10 +73,11 @@ const styles = StyleSheet.create({
   },
   ghost: {
     backgroundColor: 'transparent',
+    minHeight: undefined,
+    paddingVertical: spacing.sm,
   },
   cta: {
     backgroundColor: colors.cta,
-    paddingVertical: spacing.sm + 4,
   },
   pressed: {
     opacity: 0.88,
@@ -98,11 +100,14 @@ const styles = StyleSheet.create({
     color: colors.accentDark,
   },
   textGhost: {
-    color: colors.accent,
+    color: colors.text,
+    textDecorationLine: 'underline',
+    textDecorationColor: colors.text,
+    textDecorationStyle: 'solid',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.text,
   },
   textCta: {
     color: colors.ctaText,
-    fontWeight: '500',
-    fontSize: 15,
   },
 });

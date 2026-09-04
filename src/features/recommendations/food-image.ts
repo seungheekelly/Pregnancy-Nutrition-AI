@@ -35,6 +35,39 @@ export function getSuggestionMockup(recId: string) {
   return null;
 }
 
+/** Bundled catalog photo for a dashboard suggestion — never wait on generated images. */
+const PHOTO_ID_BY_NEED: Record<string, string> = {
+  nausea: 'rec-3',
+  hydration: 'rec-3',
+  headache: 'rec-3',
+  'braxton-hicks': 'rec-3',
+  fatigue: 'rec-2',
+  dizziness: 'rec-2',
+  insomnia: 'rec-1',
+  heartburn: 'rec-10',
+  breathlessness: 'rec-10',
+  'mood-swings': 'rec-6',
+  constipation: 'rec-18',
+  swelling: 'rec-17',
+  cramping: 'rec-1',
+  'back-pain': 'rec-14',
+  'frequent-urination': 'rec-3',
+  other: 'rec-1',
+};
+
+export function getCatalogFoodPhoto(rec: { id: string; contextNeed?: string }) {
+  return (
+    getSuggestionMockup(rec.id) ??
+    (rec.contextNeed ? getSuggestionMockup(PHOTO_ID_BY_NEED[rec.contextNeed] ?? '') : null) ??
+    getSuggestionMockup('rec-3')
+  );
+}
+
+export function catalogFoodIdForNeed(need?: string | null) {
+  if (need && PHOTO_ID_BY_NEED[need]) return PHOTO_ID_BY_NEED[need];
+  return 'rec-3';
+}
+
 export function buildSuggestionImagePrompt(rec: Recommendation): string {
   const subject = rec.imageSubject?.trim() || rec.title;
   return `${PHOTOGRAPHY_BRIEF}
@@ -134,7 +167,7 @@ export function useSuggestionImage(rec: Recommendation | null): {
         !failed.has(cacheKey) &&
         !quotaPaused &&
         !getSuggestionMockup(rec.id) &&
-        (cached === undefined || generating)
+        generating
     ),
   };
 }

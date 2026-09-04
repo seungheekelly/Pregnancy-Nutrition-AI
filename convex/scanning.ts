@@ -17,6 +17,7 @@ export const scanStatus = query({
   handler: async () => ({
     geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     usdaFdcKeyConfigured: Boolean(getFdcApiKey()),
+    mealIngredientLookupSupported: Boolean(getFdcApiKey()),
     visionModel: process.env.GEMINI_VISION_MODEL?.trim() ?? null,
     imageModel: process.env.GEMINI_IMAGE_MODEL?.trim() ?? 'gemini-3.1-flash-image',
   }),

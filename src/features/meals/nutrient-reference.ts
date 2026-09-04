@@ -218,6 +218,50 @@ export const LABEL_TO_NUTRIENT_ID: Record<string, NutrientId> = {
   'Vitamin A': 'vitaminA',
 };
 
+export interface NutrientAmount {
+  id: NutrientId;
+  label: string;
+  value: number;
+  unit: string;
+  display: string;
+}
+
+export function parseNutrientValue(amount: string, label: string): NutrientAmount | null {
+  const match = amount.match(/~?\s*([\d.]+)\s*(\S+)/);
+  if (!match) return null;
+
+  const nutrientId = LABEL_TO_NUTRIENT_ID[label];
+  if (!nutrientId) return null;
+
+  const def = NUTRIENT_DEFINITIONS[nutrientId];
+  return {
+    id: nutrientId,
+    label: def.label,
+    value: parseFloat(match[1]),
+    unit: match[2],
+    display: `${match[1]} ${match[2]}`,
+  };
+}
+
+/** Convert parsed amount into the same unit as the nutrient daily target. */
+export function normalizeNutrientAmountToTargetUnit(
+  id: NutrientId,
+  value: number,
+  unit: string
+): number {
+  const normalizedUnit = unit.toLowerCase();
+  if (id === 'dha' && normalizedUnit === 'g') return value * 1000;
+  return value;
+}
+
+/** Meal contributes ≥10% of daily target — worth tagging on recipe cards. */
+export function isAbundantNutrient(id: NutrientId, value: number, unit: string): boolean {
+  const target = NUTRIENT_DEFINITIONS[id].dailyTarget;
+  if (!target || target <= 0) return false;
+  const normalized = normalizeNutrientAmountToTargetUnit(id, value, unit);
+  return normalized >= target * 0.1;
+}
+
 export interface NutrientSuggestion {
   title: string;
   description: string;

@@ -1,14 +1,14 @@
-import { StyleSheet, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SuggestionPhoto } from '@/src/components/home/SuggestionCard';
+import { HeartIcon } from '@/src/components/meals/HeartIcon';
 import { RecipeTags } from '@/src/components/meals/RecipeTags';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
-import { Disclaimer } from '@/src/components/ui/Disclaimer';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, spacing } from '@/src/constants/design';
+import { colors, palette, radius, spacing } from '@/src/constants/design';
 import { MEAL_SLOT_LABELS } from '@/src/features/meals/day-log';
 import { getRecipeNutrients, isRecipe, recipeSlots } from '@/src/features/meals/recipe-catalog';
 import type { MealSlot, Recommendation, RecommendationWhyHelps } from '@/src/types';
@@ -19,8 +19,8 @@ interface MealDetailProps {
   canPlan: boolean;
   plannedSlots: MealSlot[];
   saved: boolean;
-  onAddToPlan: () => void;
-  onToggleSave: () => void;
+  onAddToPlan?: () => void;
+  onToggleSave?: () => void;
 }
 
 export function MealDetail({
@@ -66,25 +66,35 @@ export function MealDetail({
           </ThemedText>
         ) : null}
 
-        {canPlan ? (
-          <>
-            <Button
-              title={
-                plannedSlots.length > 0
-                  ? `${copy.curatedMeals.inPlan} · ${plannedSlots.map((slot) => MEAL_SLOT_LABELS[slot]).join(', ')}`
-                  : copy.curatedMeals.addToPlan
-              }
-              variant={plannedSlots.length > 0 ? 'soft' : 'primary'}
-              onPress={onAddToPlan}
-              style={styles.planButton}
-            />
-            <Button
-              title={saved ? copy.curatedMeals.savedMeal : copy.curatedMeals.saveMeal}
-              variant={saved ? 'soft' : 'secondary'}
-              onPress={onToggleSave}
-              style={styles.saveButton}
-            />
-          </>
+        {canPlan && (onAddToPlan || onToggleSave) ? (
+          <View style={styles.actionRow}>
+            {onAddToPlan ? (
+              <Button
+                title={
+                  plannedSlots.length > 0
+                    ? `${copy.curatedMeals.inPlan} · ${plannedSlots.map((slot) => MEAL_SLOT_LABELS[slot]).join(', ')}`
+                    : copy.curatedMeals.addToPlan
+                }
+                variant={plannedSlots.length > 0 ? 'soft' : 'primary'}
+                onPress={onAddToPlan}
+                style={styles.planButton}
+              />
+            ) : null}
+            {onToggleSave ? (
+              <Pressable
+                onPress={onToggleSave}
+                style={({ pressed }) => [
+                  styles.heartButton,
+                  saved && styles.heartButtonSaved,
+                  pressed && styles.heartButtonPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={saved ? copy.curatedMeals.savedMeal : copy.curatedMeals.saveMeal}
+              >
+                <HeartIcon filled={saved} size={16} style={styles.heartIcon} />
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
 
         {showIngredients ? (
@@ -135,7 +145,7 @@ export function MealDetail({
         </Card>
 
         {nutrients.length > 0 ? (
-          <Card style={styles.block}>
+          <Card style={[styles.block, styles.nutrientsCard]}>
             <ThemedText variant="subtitle">{copy.curatedMeals.nutrients}</ThemedText>
             {nutrients.map((item) => (
               <View key={item.label} style={styles.nutrientRow}>
@@ -147,8 +157,6 @@ export function MealDetail({
             ))}
           </Card>
         ) : null}
-
-        <Disclaimer />
       </View>
     </>
   );
@@ -170,17 +178,43 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: spacing.xs,
   },
-  planButton: {
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     marginTop: spacing.md,
-    alignSelf: 'stretch',
   },
-  saveButton: {
-    marginTop: spacing.sm,
+  heartButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.full,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  heartButtonSaved: {
+    backgroundColor: colors.accentLight,
+    borderColor: colors.borderLight,
+  },
+  heartIcon: {
+    marginTop: 1,
+  },
+  heartButtonPressed: {
+    opacity: 0.8,
+  },
+  planButton: {
+    flex: 1,
     alignSelf: 'stretch',
   },
   block: {
     marginTop: spacing.md,
     gap: spacing.sm,
+  },
+  nutrientsCard: {
+    backgroundColor: palette.petal,
   },
   ingredientList: {
     gap: 4,

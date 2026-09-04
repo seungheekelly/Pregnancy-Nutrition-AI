@@ -84,19 +84,48 @@ half4 main(float2 xy) {
 }
 `;
 
+/** Tall vertical oval: bloom → rose on a petal field (#FFE9F0). */
 export const SUNRISE_SKSL = `
 uniform float2 size;
 half4 main(float2 xy) {
   float2 uv = xy / size;
-  float2 p = (uv - float2(0.50, 0.48)) / float2(0.46, 0.40);
-  float oval = 1.0 - smoothstep(0.28, 1.12, length(p));
-  float t = clamp((uv.x + uv.y) * 0.5, 0.0, 1.0);
-  half3 yellow = half3(1.0, 0.965, 0.761);
-  half3 blush = half3(1.0, 0.722, 0.604);
-  half3 orange = half3(0.949, 0.361, 0.157);
-  half3 warm = mix(mix(yellow, blush, smoothstep(0.22, 0.55, t)), orange, smoothstep(0.48, 1.0, t));
-  half3 sky = half3(0.851, 0.933, 0.973);
-  return half4(mix(sky, warm, oval), 1.0);
+  half3 petal = half3(1.00, 0.914, 0.941);
+  half3 bloom = half3(0.973, 0.698, 0.847);
+  half3 field = mix(petal, bloom, smoothstep(0.0, 1.0, uv.y) * 0.35);
+
+  float2 c = float2(0.50, 0.46);
+  float2 p = (uv - c) / float2(0.22, 0.78);
+  float d = length(p);
+  float core = exp(-d * d * 1.35);
+  float halo = exp(-d * d * 0.42);
+  float falloff = 1.0 - smoothstep(0.62, 1.22, d);
+  float mask = clamp((core + halo * 0.82) * falloff, 0.0, 1.0);
+
+  float t = clamp((uv.y - 0.04) / 0.82, 0.0, 1.0);
+  half3 rose = half3(0.914, 0.294, 0.412);
+  half3 warm = mix(bloom, rose, smoothstep(0.18, 0.82, t));
+  return half4(mix(field, warm, mask), 1.0);
+}
+`;
+
+export const TIDE_SKSL = `
+uniform float2 size;
+half4 main(float2 xy) {
+  float2 uv = xy / size;
+  half3 ink = half3(0.184, 0.184, 0.184);
+  half3 rose = half3(0.914, 0.294, 0.412);
+  half3 bloom = half3(0.973, 0.698, 0.847);
+  half3 field = mix(ink, rose, smoothstep(0.15, 0.85, uv.y) * 0.55);
+  field = mix(field, bloom, smoothstep(0.55, 1.0, uv.y) * 0.28);
+
+  float2 foamP = (uv - float2(0.82, 0.10)) / float2(0.55, 0.42);
+  float foam = exp(-dot(foamP, foamP) * 1.1);
+  float2 wellP = (uv - float2(0.12, 0.92)) / float2(0.50, 0.45);
+  float well = exp(-dot(wellP, wellP) * 1.2);
+
+  field = mix(field, bloom, foam * 0.42);
+  field = mix(field, ink, well * 0.55);
+  return half4(field, 1.0);
 }
 `;
 
@@ -120,14 +149,16 @@ half4 main(float2 xy) {
 `;
 
 /**
- * Liquid glass RuntimeEffect (Shader 1).
- * Samples `input` + `blurredInput` with SDF refraction, dispersion, frost, and rim light.
+ * Liquid glass: a clear window onto the page wash, with Snell's-law
+ * refraction and chromatic fringe only at the optical rim.
  */
 export const LIQUID_GLASS_SKSL = `
-uniform shader srcImage;
-uniform shader blurredInput;
 uniform float2 size;
+uniform float2 origin;
+uniform float2 backdropSize;
 uniform float radius;
+uniform float4 tint;
+uniform float frostAmount;
 ${SD_ROUND_BOX}
 float sdf(float2 xy) {
   float2 halfSize = size * 0.5;
@@ -156,36 +187,54 @@ float height(float sd, float thickness) {
   float x = thickness + sd;
   return sqrt(max(thickness * thickness - x * x, 0.0));
 }
+half3 sampleBg(float2 world) {
+  return sunriseColor(world, backdropSize);
+}
+half3 sampleFrost(float2 world) {
+  float s = 12.0;
+  half3 c = sampleBg(world) * 2.0;
+  c += sampleBg(world + float2(s, 0.0));
+  c += sampleBg(world + float2(-s, 0.0));
+  c += sampleBg(world + float2(0.0, s));
+  c += sampleBg(world + float2(0.0, -s));
+  c += sampleBg(world + float2(s, s) * 0.7);
+  c += sampleBg(world + float2(-s, -s) * 0.7);
+  return c / 8.0;
+}
 half4 calculateLiquidGlass(float sd, float2 g, float2 fragCoord) {
-  const float lightIntensity = 0.5;
-  const float lightAngle = 0.785398;
-  const float refractionIntensity = 2.0;
-  const float dispersionStrength = 0.5;
-  const float blurStrength = 10.0;
-
-  float thickness = 10.0;
+  const float lightIntensity = 0.78;
+  const float lightAngle = 0.70;
+  float thickness = 18.0;
   float3 normal = getNormal(sd, g, thickness);
   float3 incident = float3(0.0, 0.0, -1.0);
-  float3 refractVec = refract(incident, normal, 1.0 / 1.5);
+  float3 refractVec = refract(incident, normal, 1.0 / 1.52);
   float h = height(sd, thickness);
-  float baseHeight = thickness * 8.0;
   float denom = max(dot(float3(0.0, 0.0, -1.0), refractVec), 0.001);
-  float refractLength = (h + baseHeight) / denom;
-  float2 coord = fragCoord + refractVec.xy * refractLength * (refractionIntensity * 0.08);
-
-  float2 chroma = normalize(g + float2(0.0001, 0.0)) * dispersionStrength * 6.0;
-  float frost = clamp(blurStrength / 20.0, 0.0, 0.85);
-
-  float rCh = mix(srcImage.eval(coord - chroma).r, blurredInput.eval(coord - chroma).r, frost);
-  float gCh = mix(srcImage.eval(coord).g, blurredInput.eval(coord).g, frost);
-  float bCh = mix(srcImage.eval(coord + chroma).b, blurredInput.eval(coord + chroma).b, frost);
-  half3 color = half3(rCh, gCh, bCh);
-
-  float2 lightDir = float2(cos(lightAngle), -sin(lightAngle));
+  float refractLength = (h + thickness * 14.0) / denom;
+  float inside = max(-sd, 0.0);
+  float edge = 1.0 - smoothstep(0.0, 30.0, inside);
+  float lip = 1.0 - smoothstep(0.0, 10.0, inside);
+  float edge2 = edge * edge;
+  float refraction = edge2 * 6.4;
+  float2 coord = fragCoord + refractVec.xy * refractLength * (refraction * 0.11);
   float2 n2 = normalize(g + float2(0.0001, 0.0));
-  float rim = pow(1.0 - abs(normal.z), 2.0);
+  float2 chroma = n2 * (22.0 * edge2 + 10.0 * lip);
+  float2 world = origin + coord;
+  half3 sharp = half3(
+    sampleBg(world - chroma).r,
+    sampleBg(world).g,
+    sampleBg(world + chroma).b
+  );
+  half3 frosted = sampleFrost(world);
+  float frost = lip * 0.62 * frostAmount;
+  half3 color = mix(sharp, frosted, frost);
+  color = mix(color, tint.rgb, tint.a * mix(0.35, 1.0, edge));
+  float rim = pow(1.0 - abs(normal.z), 1.45) * edge;
+  float2 lightDir = float2(cos(lightAngle), -sin(lightAngle));
   float lighting = max(dot(n2, lightDir), 0.0) * lightIntensity * rim;
   color += half3(lighting, lighting, lighting);
+  color += half3(0.55, 0.72, 0.88) * lip * 0.22;
+  color += half3(1.0, 0.96, 0.94) * pow(max(dot(n2, lightDir), 0.0), 8.0) * edge2 * 0.35;
   return half4(color, 1.0);
 }
 half4 main(float2 fragCoord) {

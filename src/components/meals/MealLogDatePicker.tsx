@@ -12,7 +12,7 @@ import { SymbolView } from 'expo-symbols';
 
 import { DisplayNumber } from '@/src/components/ui/DisplayNumber';
 import { ThemedText } from '@/src/components/ui/ThemedText';
-import { colors, palette, radius, spacing } from '@/src/constants/design';
+import { colors, palette, panel, radius, spacing } from '@/src/constants/design';
 import { getLocalDateKey } from '@/src/features/home/check-in-constants';
 import {
   buildSwipeDayStrip,
@@ -27,12 +27,14 @@ export type DatePickerTone = 'blush' | 'warm';
 
 const TONE_COLORS = {
   blush: {
-    card: colors.surfaceBlush,
-    accent: colors.accent,
+    card: palette.petal,
+    chip: '#FFF8FA',
+    accent: palette.bloom,
   },
   warm: {
-    card: colors.surfaceWarm,
-    accent: palette.sand,
+    card: '#E6D9FE',
+    chip: palette.cream,
+    accent: '#9B7ED4',
   },
 } as const;
 
@@ -190,7 +192,7 @@ export function MealLogDatePicker({
       <View style={styles.monthRow}>
         <Pressable
           onPress={() => onMonthChange(shiftMonth(selectedDate, -1))}
-          style={styles.navButton}
+          style={[styles.navButton, { backgroundColor: toneColors.chip }]}
           accessibilityRole="button"
           accessibilityLabel="Previous month"
         >
@@ -201,7 +203,7 @@ export function MealLogDatePicker({
         </ThemedText>
         <Pressable
           onPress={() => onMonthChange(shiftMonth(selectedDate, 1))}
-          style={styles.navButton}
+          style={[styles.navButton, { backgroundColor: toneColors.chip }]}
           accessibilityRole="button"
           accessibilityLabel="Next month"
         >
@@ -229,7 +231,8 @@ export function MealLogDatePicker({
                   onPress={() => animateSelectDay(day)}
                   style={[
                     styles.dayPill,
-                    selected && [styles.dayPillSelected, { borderColor: toneColors.accent }],
+                    { backgroundColor: toneColors.chip },
+                    selected && { borderColor: toneColors.accent },
                   ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
@@ -257,7 +260,7 @@ export function MealLogDatePicker({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.xl,
+    ...panel,
     padding: spacing.md,
     gap: spacing.md,
     borderWidth: 1,
@@ -277,7 +280,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.5)',
   },
   stripViewport: {
     overflow: 'hidden',
@@ -295,14 +297,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing.sm,
-    borderRadius: radius.lg,
-    backgroundColor: 'rgba(255,255,255,0.45)',
+    borderRadius: radius.full,
     gap: 2,
     borderWidth: 2,
     borderColor: 'transparent',
-  },
-  dayPillSelected: {
-    backgroundColor: palette.cream,
   },
   dayName: {
     color: colors.textMuted,

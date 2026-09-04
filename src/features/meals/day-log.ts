@@ -1,19 +1,20 @@
 import { getLocalDateKey } from '@/src/features/home/check-in-constants';
 import { buildMealInsight, type MealNutrientAmount } from '@/src/features/home/meal-insights';
 import {
-  LABEL_TO_NUTRIENT_ID,
-  MACRO_IDS,
-  NUTRIENT_DEFINITIONS,
-  TIER1_MICRO_IDS,
-  getTrimesterHeroMicro,
-  type NutrientId,
-  type Tier1MicroId,
+    LABEL_TO_NUTRIENT_ID,
+    MACRO_IDS,
+    NUTRIENT_DEFINITIONS,
+    TIER1_MICRO_IDS,
+    getTrimesterHeroMicro,
+    parseNutrientValue,
+    type NutrientAmount,
+    type NutrientId,
+    type Tier1MicroId,
 } from '@/src/features/meals/nutrient-reference';
-import { parseNutrientValue, type NutrientAmount } from '@/src/features/meals/nutrient-analysis';
 import {
-  buildVitalSourceTags,
-  filterNonVitalTags,
-  type VitalSourceTag,
+    buildVitalSourceTags,
+    filterNonVitalTags,
+    type VitalSourceTag,
 } from '@/src/features/meals/vital-nutrient-theme';
 import type { MealLog, MealSlot, Trimester } from '@/src/types';
 
@@ -55,22 +56,48 @@ export interface MealEntryView {
 }
 
 /**
- * Time-of-day meal labels:
- * - Breakfast: 5am–10am
- * - Lunch: 11am–2pm
- * - Dinner: 5pm–9pm
- * - Snack: any other time
+ * Time-of-day meal labels for new logs:
+ * - Breakfast: 7am–10:59am
+ * - Lunch: 12pm–2:59pm
+ * - Dinner: 5pm–8:59pm
+ * - Snack: any other time, or a second dinner in the dinner window
  */
-export function inferMealSlot(loggedAt: string): MealSlot {
-  const hour = new Date(loggedAt).getHours();
-  if (hour >= 5 && hour <= 10) return 'breakfast';
-  if (hour >= 11 && hour <= 14) return 'lunch';
-  if (hour >= 17 && hour <= 21) return 'dinner';
+export function inferMealSlotFromTime(loggedAt: string): MealSlot {
+  const date = new Date(loggedAt);
+  const minutes = date.getHours() * 60 + date.getMinutes();
+
+  if (minutes >= 7 * 60 && minutes < 11 * 60) return 'breakfast';
+  if (minutes >= 12 * 60 && minutes < 15 * 60) return 'lunch';
+  if (minutes >= 17 * 60 && minutes < 21 * 60) return 'dinner';
   return 'snack';
 }
 
+type MealSlotLogRef = Pick<MealLog, 'loggedAt' | 'mealSlot'>;
+
+function dayHasLoggedSlot(
+  existingLogs: MealSlotLogRef[],
+  loggedAt: string,
+  slot: MealSlot
+): boolean {
+  const dayKey = loggedAt.slice(0, 10);
+  return existingLogs.some((log) => {
+    if (!log.loggedAt.startsWith(dayKey)) return false;
+    const resolved = log.mealSlot ?? inferMealSlotFromTime(log.loggedAt);
+    return resolved === slot;
+  });
+}
+
+/** Infer meal type from log time unless the slot is already taken that day (dinner → snack). */
+export function inferMealSlot(loggedAt: string, existingLogs: MealSlotLogRef[] = []): MealSlot {
+  const slot = inferMealSlotFromTime(loggedAt);
+  if (slot === 'dinner' && dayHasLoggedSlot(existingLogs, loggedAt, 'dinner')) {
+    return 'snack';
+  }
+  return slot;
+}
+
 export function resolveMealSlot(log: Pick<MealLog, 'loggedAt' | 'mealSlot'>): MealSlot {
-  return log.mealSlot ?? inferMealSlot(log.loggedAt);
+  return log.mealSlot ?? inferMealSlotFromTime(log.loggedAt);
 }
 
 export function getMealsForDate(logs: MealLog[], date: Date): MealLog[] {
@@ -216,8 +243,26 @@ export function formatDayPlanHeading(date: Date): string {
   return date.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
+export function formatAddToPlanSheetDate(date: Date): string {
+  const base = date.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
+  if (isSameDay(date, new Date())) return `${base} (today)`;
+  return base;
+}
+
+export function startOfLocalDay(date = new Date()): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
 export function isSameDay(a: Date, b: Date): boolean {
   return getLocalDateKey(a) === getLocalDateKey(b);
+}
+
+export function isBeforeDay(a: Date, b: Date): boolean {
+  return startOfLocalDay(a).getTime() < startOfLocalDay(b).getTime();
 }
 
 export function dayOffset(from: Date, to: Date): number {

@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { colors, radius, spacing } from '@/src/constants/design';
+import { colors, panel, spacing } from '@/src/constants/design';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 
 interface ProgressHintProps {
@@ -25,7 +25,7 @@ export function ProgressHint({ message, actionLabel }: ProgressHintProps) {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: colors.surfaceBlush,
-    borderRadius: radius.lg,
+    ...panel,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: colors.borderLight,

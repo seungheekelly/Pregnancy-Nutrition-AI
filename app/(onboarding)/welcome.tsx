@@ -1,5 +1,6 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { ImageBackground, Platform, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { landingBackground } from '@/src/assets/images';
@@ -8,35 +9,34 @@ import { Button } from '@/src/components/ui/Button';
 import { RouteLink } from '@/src/components/ui/RouteLink';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { copy } from '@/src/constants/copy';
-import { colors, fonts, layout, radius, spacing } from '@/src/constants/design';
+import { colors, layout, spacing, typography } from '@/src/constants/design';
 import { getScreenTopPadding } from '@/src/lib/layout-insets';
-
-const backgroundSource: ImageSourcePropType =
-  Platform.OS === 'web' ? { uri: '/landing-background.jpg?v=4' } : landingBackground;
 
 export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
 
   return (
-    <ImageBackground
-      source={backgroundSource}
-      style={styles.background}
-      imageStyle={styles.backgroundImage}
-      resizeMode="cover"
-      accessibilityIgnoresInvertColors
-    >
+    <View style={styles.background}>
+      <Image
+        source={landingBackground}
+        style={styles.landingImage}
+        contentFit="cover"
+        contentPosition={{ left: 0, bottom: 0 }}
+        recyclingKey="landing-background-cover"
+        accessibilityIgnoresInvertColors
+      />
       <View
         style={[
           styles.content,
           {
             paddingTop: getScreenTopPadding(insets.top) + spacing.sm,
-            paddingBottom: insets.bottom + layout.bottomInsetExtra + 35,
+            paddingBottom: insets.bottom + layout.bottomInsetExtra + 25 + (__DEV__ ? 56 : 0),
           },
         ]}
       >
         <View style={styles.textBlock}>
-          <AppLogo size={75} numberOfLines={1} style={styles.logo} />
-          <ThemedText variant="body" style={styles.subtitle}>
+          <AppLogo size={80} numberOfLines={1} color={colors.text} style={styles.logo} />
+          <ThemedText variant="body" style={styles.subtitle} numberOfLines={1}>
             {copy.onboarding.welcomeSubtitle}
           </ThemedText>
         </View>
@@ -44,17 +44,15 @@ export default function WelcomeScreen() {
         <View style={styles.actions}>
           <Button
             title={copy.onboarding.welcomeCta}
-            size="md"
             onPress={() => router.push('/(onboarding)/create-account')}
             style={styles.cta}
-            titleStyle={styles.ctaText}
           />
-          <RouteLink href="/(onboarding)/sign-in" style={styles.signIn} textStyle={styles.signInText}>
+          <RouteLink href="/(onboarding)/sign-in" style={styles.signIn}>
             {copy.onboarding.welcomeSignIn}
           </RouteLink>
         </View>
       </View>
-    </ImageBackground>
+    </View>
   );
 }
 
@@ -62,13 +60,12 @@ const styles = StyleSheet.create({
   background: {
     flex: 1,
     width: '100%',
-    height: '100%',
+    overflow: 'hidden',
     backgroundColor: colors.background,
   },
-  backgroundImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
+  landingImage: {
+    ...StyleSheet.absoluteFill,
+    pointerEvents: 'none',
   },
   content: {
     flex: 1,
@@ -78,19 +75,19 @@ const styles = StyleSheet.create({
   },
   textBlock: {
     gap: 0,
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
+    alignItems: 'center',
   },
   logo: {
     marginBottom: -2,
     flexShrink: 0,
+    textAlign: 'center',
   },
   subtitle: {
-    fontFamily: fonts.body,
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: '400',
+    ...typography.bodySmall,
     color: colors.text,
-    maxWidth: 300,
+    textAlign: 'center',
+    marginTop: -2,
   },
   actions: {
     gap: spacing.xs,
@@ -98,26 +95,9 @@ const styles = StyleSheet.create({
   },
   cta: {
     alignSelf: 'stretch',
-    borderRadius: radius.full,
-    backgroundColor: colors.cta,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.lg,
-  },
-  ctaText: {
-    color: colors.ctaText,
-    fontFamily: fonts.body,
-    fontWeight: '400',
-    fontSize: 15,
   },
   signIn: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  signInText: {
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontWeight: '400',
-    fontSize: 13,
-    textDecorationLine: 'underline',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
 });

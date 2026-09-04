@@ -358,64 +358,64 @@ const SYMPTOM_FOOD_NUDGE: Record<CheckInSymptomTag, string> = {
 
 const SYMPTOM_HEADLINE: Record<CheckInSymptomTag, { default: string; severe: string }> = {
   nausea: {
-    default: 'Nausea makes eating feel like a lot. That is okay.',
+    default: 'Nausea can make eating feel like a lot today.',
     severe: 'Be extra kind to your stomach today.',
   },
   fatigue: {
-    default: "It's okay to take this day slowly.",
-    severe: 'This tiredness is asking for a softer day.',
+    default: "It's okay to take today slowly.",
+    severe: 'Let this tiredness have a softer day today.',
   },
   'back-pain': {
-    default: 'Your back is carrying a lot right now.',
-    severe: 'Let today be as light on your body as you can make it.',
+    default: 'Your back is carrying a lot today.',
+    severe: 'Go as easy on your body as you can today.',
   },
   headache: {
-    default: 'This headache does not have to run the whole day.',
-    severe: 'Rest and small sips are enough until this eases.',
+    default: 'A headache does not have to run today.',
+    severe: 'Rest and small sips are enough today.',
   },
   swelling: {
-    default: 'Swelling is common. Sipping still helps more than cutting back.',
-    severe: 'Your body is holding extra fluid. Keep sips gentle and steady.',
+    default: 'Swelling is common, so keep sipping today.',
+    severe: 'Extra fluid is hanging on. Sip gently today.',
   },
   heartburn: {
-    default: 'Heartburn is loud, but smaller bites usually help.',
-    severe: 'Keep meals small and bland until this eases.',
+    default: 'Smaller bites usually help heartburn today.',
+    severe: 'Keep meals small and bland for today.',
   },
   insomnia: {
-    default: 'A light evening bite is enough.',
-    severe: 'Keep tonight simple. A small snack, then rest.',
+    default: 'A light evening bite is enough today.',
+    severe: 'Keep tonight simple with a small snack.',
   },
   cramping: {
-    default: 'Cramps are uncomfortable. A little support nearby still helps.',
-    severe: 'Slow down and have something gentle nearby.',
+    default: 'Cramps are hard, so go gently today.',
+    severe: 'Slow down and keep something gentle nearby today.',
   },
   dizziness: {
-    default: 'Sit first, then a slow sip and a small snack.',
-    severe: 'Sit and stay there until the lightheaded feeling settles.',
+    default: 'Sit first. Then sip slowly and snack today.',
+    severe: 'Sit still until you feel steady again today.',
   },
   constipation: {
-    default: 'Digestion slows in pregnancy. Warm drinks can help.',
-    severe: 'Give your gut something warm, easy, and unhurried.',
+    default: 'Warm drinks help when digestion slows today.',
+    severe: 'Give your gut something warm and easy today.',
   },
   'braxton-hicks': {
-    default: 'These tightenings often ease with a pause and a sip.',
-    severe: 'Sit, sip, and give these tightenings a moment to pass.',
+    default: 'These tightenings often ease with a pause today.',
+    severe: 'Sit, sip, and give these a moment to pass today.',
   },
   breathlessness: {
-    default: 'Smaller plates leave more room to breathe.',
-    severe: 'Keep meals small so eating does not compete with breathing.',
+    default: 'Smaller plates leave more room to breathe today.',
+    severe: 'Keep meals small so eating does not steal air today.',
   },
   'mood-swings': {
-    default: 'Feelings can swing hard. A steady snack still helps.',
-    severe: 'You do not have to fix the feeling. A little food still helps.',
+    default: 'Feelings can swing hard. A snack still helps today.',
+    severe: 'You do not have to fix the feeling today.',
   },
   'frequent-urination': {
-    default: 'Steady sips are easier than a big glass.',
-    severe: 'Small sips still count. You do not need a full glass at once.',
+    default: 'Steady sips are easier than a big glass today.',
+    severe: 'Small sips still count. Skip the full glass today.',
   },
   other: {
-    default: 'Whatever you are feeling, a simple bite is enough.',
-    severe: 'Keep the next bite as easy as you can.',
+    default: 'A simple bite is enough for how you feel today.',
+    severe: 'Keep the next bite as easy as you can today.',
   },
 };
 
@@ -522,14 +522,14 @@ export function buildFeelingBanner(profile: BioDigitalTwin): { headline: string;
 
   if (context.focus.kind === 'hydration') {
     return {
-      headline: 'Fluids will help more than a perfect meal today.',
+      headline: 'Fluids help more than a perfect meal today.',
       suggestion: bannerHydrationNudge(context),
     };
   }
 
   if (context.focus.kind === 'restore') {
     return {
-      headline: 'After a short night, a steady day helps most.',
+      headline: 'A short night calls for going steady today.',
       suggestion: SYMPTOM_FOOD_NUDGE.fatigue,
     };
   }

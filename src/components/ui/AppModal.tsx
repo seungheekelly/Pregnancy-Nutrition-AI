@@ -13,7 +13,13 @@ export function AppModal({
   children,
 }: AppModalProps) {
   return (
-    <Modal visible={visible} transparent={transparent} animationType={animationType} onRequestClose={onRequestClose}>
+    <Modal
+      visible={visible}
+      transparent={transparent}
+      animationType={animationType}
+      presentationStyle="overFullScreen"
+      onRequestClose={onRequestClose}
+    >
       {children}
     </Modal>
   );
