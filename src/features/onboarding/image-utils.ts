@@ -11,8 +11,29 @@ import {
 /** Convex Node actions accept up to ~5 MiB per request. */
 const MAX_UPLOAD_BASE64_CHARS = 3_800_000;
 /** Browser `<img>` / RN Web preview chokes on multi-MB data URIs — keep previews small. */
-const MAX_PREVIEW_BASE64_CHARS = 450_000;
+export const MAX_PREVIEW_BASE64_CHARS = 450_000;
+/** Stored on meal logs for calendar / card thumbnails. */
+export const MEAL_LOG_THUMBNAIL_MAX_CHARS = 180_000;
+const MEAL_THUMBNAIL_DIR = 'meal-thumbnails';
 const COMPRESS_TIMEOUT_MS = 45_000;
+
+function isStoredMealThumbnailFile(uri: string): boolean {
+  return uri.includes(`/${MEAL_THUMBNAIL_DIR}/`);
+}
+
+async function ensureMealThumbnailDir(): Promise<string> {
+  const base = FileSystem.documentDirectory;
+  if (!base) {
+    throw new Error('Could not access app storage for meal photos');
+  }
+
+  const dir = `${base}${MEAL_THUMBNAIL_DIR}`;
+  const info = await FileSystem.getInfoAsync(dir);
+  if (!info.exists) {
+    await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  }
+  return dir;
+}
 
 const COMPRESS_STEPS = [
   { maxPx: 2048, quality: 0.82 },
@@ -334,6 +355,168 @@ export async function compressUriForUpload(
   }
 
   return compressWithSteps(uri, maxChars, mimeType, fileName);
+}
+
+/** Compress a photo into a persistent thumbnail for meal log cards. */
+export async function persistMealLogThumbnail(uri: string): Promise<string> {
+  if (isPersistentMealThumbnail(uri)) {
+    return uri;
+  }
+
+  if (uri.startsWith('data:')) {
+    const parsed = parseDataUri(uri);
+    if (parsed && parsed.base64.length <= MEAL_LOG_THUMBNAIL_MAX_CHARS) {
+      return storeMealThumbnail(parsed.base64);
+    }
+  }
+
+  const compressed = await compressUriForUpload(uri, MEAL_LOG_THUMBNAIL_MAX_CHARS);
+  const parsed = parseDataUri(compressed);
+  if (!parsed?.base64) {
+    throw new Error('Could not prepare meal thumbnail');
+  }
+
+  return storeMealThumbnail(parsed.base64);
+}
+
+export function scanPayloadToDataUri(payload: ScanImagePayload): string {
+  const mime = payload.mimeType.startsWith('image/') ? payload.mimeType : 'image/jpeg';
+  return `data:${mime};base64,${payload.base64}`;
+}
+
+/**
+ * Save the scan JPEG to a compact data URI as soon as detection finishes.
+ * Stored directly on the meal log so thumbnails survive reloads on every platform.
+ */
+export async function saveMealScanThumbnailFromPayload(payload: ScanImagePayload): Promise<string> {
+  if (!payload.base64) {
+    throw new Error('Could not save meal scan thumbnail');
+  }
+
+  if (Platform.OS !== 'web' && FileSystem.cacheDirectory) {
+    const tempPath = `${FileSystem.cacheDirectory}scan-src-${Date.now()}.jpg`;
+    await FileSystem.writeAsStringAsync(tempPath, payload.base64, { encoding: 'base64' });
+    try {
+      return await compressWithSteps(tempPath, MEAL_LOG_THUMBNAIL_MAX_CHARS);
+    } finally {
+      void FileSystem.deleteAsync(tempPath, { idempotent: true });
+    }
+  }
+
+  return compressUriForUpload(scanPayloadToDataUri(payload), MEAL_LOG_THUMBNAIL_MAX_CHARS);
+}
+
+/** Build a durable thumbnail from the JPEG already prepared for meal scanning. */
+export async function persistMealLogThumbnailFromScanPayload(payload: ScanImagePayload): Promise<string> {
+  return saveMealScanThumbnailFromPayload(payload);
+}
+
+export function normalizeMealImageUri(uri: string | undefined | null): string | undefined {
+  if (!uri) return undefined;
+  const trimmed = uri.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('data:') || trimmed.startsWith('file:') || trimmed.startsWith('http') || trimmed.startsWith('content:')) {
+    return trimmed;
+  }
+  if (Platform.OS !== 'web') {
+    return trimmed.startsWith('/') ? `file://${trimmed}` : trimmed;
+  }
+  return trimmed;
+}
+
+/** Resolve a durable thumbnail URI for saving on a meal log. Never returns temp camera paths. */
+export async function resolveMealLogThumbnail(
+  imageUri: string,
+  scanPayload?: ScanImagePayload | null,
+  savedThumbnailUri?: string | null
+): Promise<string | undefined> {
+  if (isPersistentMealThumbnail(savedThumbnailUri)) {
+    return normalizeMealImageUri(savedThumbnailUri);
+  }
+
+  if (isPersistentMealThumbnail(imageUri)) {
+    return normalizeMealImageUri(imageUri);
+  }
+
+  if (scanPayload?.base64) {
+    try {
+      const saved = normalizeMealImageUri(await saveMealScanThumbnailFromPayload(scanPayload));
+      if (saved) return saved;
+    } catch {
+      // Fall through.
+    }
+  }
+
+  try {
+    const saved = normalizeMealImageUri(await persistMealLogThumbnail(imageUri));
+    if (isPersistentMealThumbnail(saved)) return saved;
+  } catch {
+    // No durable thumbnail available.
+  }
+
+  return undefined;
+}
+
+export function isPersistentMealThumbnail(uri: string | undefined | null): boolean {
+  if (!uri) return false;
+  if (isStoredMealThumbnailFile(uri)) return true;
+  if (!uri.startsWith('data:')) return false;
+  const parsed = parseDataUri(uri);
+  return !!parsed && parsed.base64.length > 0 && parsed.base64.length <= MEAL_LOG_THUMBNAIL_MAX_CHARS;
+}
+
+/**
+ * Persist a meal photo for the log card.
+ * Native: writes a JPEG beside app data (reliable for expo-image).
+ * Web: stores a compact data URI in SQLite / AsyncStorage.
+ */
+export async function persistMealLogImageForStorage(
+  imageUri: string | undefined,
+  mealId: string
+): Promise<string | undefined> {
+  if (!imageUri?.trim()) return undefined;
+
+  if (Platform.OS === 'web') {
+    try {
+      if (isPersistentMealThumbnail(imageUri)) return imageUri;
+      return await persistMealLogThumbnail(imageUri);
+    } catch {
+      return undefined;
+    }
+  }
+
+  const normalized = normalizeMealImageUri(imageUri);
+  if (!normalized) return undefined;
+
+  if (isStoredMealThumbnailFile(normalized)) {
+    const existing = await FileSystem.getInfoAsync(normalized);
+    if (existing.exists) return normalized;
+  }
+
+  let dataUri = normalized;
+  if (!isPersistentMealThumbnail(normalized)) {
+    try {
+      dataUri = await persistMealLogThumbnail(normalized);
+    } catch {
+      return undefined;
+    }
+  }
+
+  const parsed = parseDataUri(dataUri);
+  if (!parsed?.base64) return undefined;
+
+  const dir = await ensureMealThumbnailDir();
+  const fileUri = `${dir}/${mealId}.jpg`;
+  await FileSystem.writeAsStringAsync(fileUri, parsed.base64, { encoding: 'base64' });
+
+  const saved = await FileSystem.getInfoAsync(fileUri);
+  if (!saved.exists || !saved.size) return undefined;
+
+  return fileUri;
+}
+
+async function storeMealThumbnail(base64: string): Promise<string> {
+  return `data:image/jpeg;base64,${base64}`;
 }
 
 /**

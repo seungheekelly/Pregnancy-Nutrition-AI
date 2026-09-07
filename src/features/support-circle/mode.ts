@@ -10,6 +10,7 @@ import {
   removeSavedMeal,
   updateMealPlanItemSlot,
 } from '@/src/features/meals/recipe-catalog';
+import { persistMealLogImageForStorage } from '@/src/features/onboarding/image-utils';
 import { fetchCompanionSession, restoreCompanionSession } from '@/src/features/support-circle/remote';
 import { isCompanionPath } from '@/src/features/support-circle/route';
 import {
@@ -239,10 +240,11 @@ export const useCompanionModeStore = create<CompanionModeState>((set, get) => {
 
     addMealLog: async (log) => {
       const id = companionMealId();
+      const imageUri = await persistMealLogImageForStorage(log.imageUri, id);
       const overlay = get().overlay;
       commitOverlay({
         ...overlay,
-        mealLogs: [...overlay.mealLogs, { ...log, id }],
+        mealLogs: [...overlay.mealLogs, { ...log, id, imageUri }],
       });
       return id;
     },

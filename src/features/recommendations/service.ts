@@ -62,7 +62,7 @@ export const mockRecommendations: Recommendation[] = [
     id: 'rec-3',
     type: 'snack',
     title: 'Crackers with ginger tea',
-    description: 'Bland, comforting, and nausea-friendly.',
+    description: 'Easy to sip and nibble when your stomach is unsettled.',
     plainLanguageWhy: 'Ginger may ease nausea. A reasonable first step many providers support.',
     citationIds: ['ginger_nausea', 'nausea_nhs'],
     primaryTags: ['nausea'],

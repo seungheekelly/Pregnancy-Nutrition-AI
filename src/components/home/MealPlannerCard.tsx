@@ -83,8 +83,8 @@ export function MealPlannerCard() {
         <View style={styles.copy}>
           <ThemedText variant="subtitle">{copy.curatedMeals.plannerTitle}</ThemedText>
           <View style={styles.blurbRow}>
-            <ThemedText variant="bodySmall">{blurb} </ThemedText>
-            <ThemedText variant="bodySmall" style={styles.arrow}>
+            <ThemedText variant="caption">{blurb} </ThemedText>
+            <ThemedText variant="caption" style={styles.arrow}>
               →
             </ThemedText>
           </View>
@@ -104,7 +104,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   content: {
-    padding: spacing.md,
+    paddingLeft: spacing.md + 3,
+    paddingRight: spacing.md,
+    paddingBottom: spacing.md,
+    paddingTop: spacing.md - 5,
     gap: spacing.sm,
     minHeight: 168,
     justifyContent: 'flex-start',
@@ -117,6 +120,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   arrow: {
-    transform: [{ translateY: 2 }],
+    fontSize: 14,
+    lineHeight: 16,
+    transform: [{ translateY: 3 }],
   },
 });

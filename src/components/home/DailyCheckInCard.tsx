@@ -261,7 +261,10 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    padding: spacing.md,
+    paddingLeft: spacing.md + 3,
+    paddingRight: spacing.md,
+    paddingBottom: spacing.md,
+    paddingTop: spacing.md - 5,
     zIndex: 1,
     gap: spacing.sm,
     minHeight: 0,

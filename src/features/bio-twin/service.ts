@@ -5,6 +5,7 @@ import { resolveCapacityFromCheckIn } from '@/src/features/home/daily-banner';
 import { feelingFromSymptoms, formatSymptomLabel, getLocalDateKey, normalizeCheckInSymptoms } from '@/src/features/home/check-in-constants';
 import { getActiveHydrationReminder, mergeDismissedHydrationSlots } from '@/src/features/hydration/reminder-logic';
 import { addCustomItemToMealPlans, addItemToMealPlans, addSavedMeal, removeItemFromMealPlans, removeSavedMeal, updateMealPlanItemSlot } from '@/src/features/meals/recipe-catalog';
+import { persistMealLogImageForStorage } from '@/src/features/onboarding/image-utils';
 import { getDatabase } from '@/src/lib/storage/database';
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -323,6 +324,7 @@ export async function addMealLog(
 
   const db = await getDatabase();
   const id = generateId();
+  const imageUri = await persistMealLogImageForStorage(log.imageUri, id);
   await db.runAsync(
     `INSERT INTO meal_logs (id, profile_id, source, inferred_items, symptom_notes, emotional_tone, logged_at, meal_slot, image_uri, macros_json, title, recipe_id, nutrients_json)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -335,7 +337,7 @@ export async function addMealLog(
       log.emotionalTone ?? null,
       log.loggedAt,
       log.mealSlot ?? null,
-      log.imageUri ?? null,
+      imageUri ?? null,
       log.macros ? JSON.stringify(log.macros) : null,
       log.title?.trim() ? log.title.trim() : null,
       log.recipeId ?? null,

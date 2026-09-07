@@ -1,7 +1,15 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { MealSlotIcon } from '@/src/components/meals/MealSlotIcon';
 import { NutrientSourceBadge } from '@/src/components/meals/NutrientSourceBadge';
@@ -13,6 +21,7 @@ import { StateBadge } from '@/src/components/ui/StateBadge';
 import { ThemedText } from '@/src/components/ui/ThemedText';
 import { colors, fonts, radius, spacing } from '@/src/constants/design';
 import { formatMealMenuName } from '@/src/features/home/meal-insights';
+import { normalizeMealImageUri } from '@/src/features/onboarding/image-utils';
 import {
     MEAL_SLOT_LABELS,
     MEAL_SLOT_OPTIONS,
@@ -27,6 +36,7 @@ const EDIT_FIELD_LINE_HEIGHT = 24;
 const EDIT_FIELD_VERTICAL_PADDING = 12;
 const EDIT_FIELD_HEIGHT = EDIT_FIELD_LINE_HEIGHT + EDIT_FIELD_VERTICAL_PADDING * 2;
 const EDIT_MULTILINE_MIN_HEIGHT = 96;
+const THUMBNAIL_ASPECT = 3 / 2;
 
 interface MealEntryCardProps {
   entry: MealEntryView;
@@ -93,13 +103,21 @@ function parseIngredients(raw: string): string[] {
 }
 
 function MealLogThumbnail({ log }: { log: MealLog }) {
-  if (log.imageUri) {
+  const imageUri = normalizeMealImageUri(log.imageUri);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [log.imageUri]);
+
+  if (imageUri && !failed) {
     return (
       <Image
-        source={{ uri: log.imageUri }}
-        style={styles.thumbnailImage}
+        key={imageUri}
+        source={{ uri: imageUri }}
+        style={styles.thumbnailPhoto}
         contentFit="cover"
-        contentPosition={{ top: '65%', left: '50%' }}
+        onError={() => setFailed(true)}
       />
     );
   }
@@ -107,14 +125,14 @@ function MealLogThumbnail({ log }: { log: MealLog }) {
   const recipe = log.recipeId ? getHydratedRecipeById(log.recipeId) : undefined;
   if (recipe) {
     return (
-      <View style={styles.thumbnailImage}>
+      <View style={styles.thumbnailPhoto}>
         <SuggestionPhoto recommendation={recipe} fill />
       </View>
     );
   }
 
   return (
-    <View style={[styles.thumbnailImage, styles.thumbnailPlaceholder]}>
+    <View style={[styles.thumbnailPhoto, styles.thumbnailPlaceholder]}>
       <ThemedText variant="caption" muted>
         No photo
       </ThemedText>
@@ -378,13 +396,13 @@ const styles = StyleSheet.create({
   },
   thumbnail: {
     width: '100%',
-    aspectRatio: 3 / 2,
-    marginTop: -9,
-    backgroundColor: colors.surfaceWarm,
     overflow: 'hidden',
   },
-  thumbnailImage: {
-    ...StyleSheet.absoluteFillObject,
+  thumbnailPhoto: {
+    width: '100%',
+    aspectRatio: THUMBNAIL_ASPECT,
+    marginTop: -9,
+    backgroundColor: colors.surfaceWarm,
   },
   thumbnailPlaceholder: {
     alignItems: 'center',

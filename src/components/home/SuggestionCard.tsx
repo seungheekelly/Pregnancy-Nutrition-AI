@@ -31,19 +31,21 @@ export function SuggestionCard({ recommendation, label, featured = false }: Sugg
       }
     >
       <View style={[styles.row, !featured && styles.rowCompact]}>
-        <SuggestionPhoto
-          recommendation={recommendation}
-          size={featured ? 112 : 84}
-          bundled={featured}
-        />
-        <View style={styles.copy}>
+        <View style={featured ? styles.thumbFeatured : undefined}>
+          <SuggestionPhoto
+            recommendation={recommendation}
+            size={featured ? 112 : 84}
+            bundled={featured}
+          />
+        </View>
+        <View style={[styles.copy, featured && styles.copyFeatured]}>
           {label ? (
-            <ThemedText variant="labelCaps" muted>
+            <ThemedText variant="labelCaps" muted style={styles.label}>
               {label}
             </ThemedText>
           ) : null}
           <ThemedText variant={featured ? 'subtitle' : 'body'}>{recommendation.title}</ThemedText>
-          <ThemedText variant="bodySmall" muted>
+          <ThemedText variant="caption" muted>
             {recommendation.description}
           </ThemedText>
         </View>
@@ -170,7 +172,11 @@ function SuggestionPhotoFrame({
 
 const styles = StyleSheet.create({
   card: {
-    padding: spacing.sm,
+    padding: 0,
+    paddingLeft: spacing.sm,
+    paddingRight: spacing.sm,
+    paddingBottom: spacing.sm,
+    paddingTop: 0,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -208,10 +214,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  label: {
+    fontSize: 10,
+    lineHeight: 14,
+  },
   copy: {
     flex: 1,
     minWidth: 0,
     gap: spacing.xs,
-    paddingVertical: 2,
+  },
+  thumbFeatured: {
+    marginTop: spacing.sm,
+  },
+  copyFeatured: {
+    paddingTop: 15,
   },
 });

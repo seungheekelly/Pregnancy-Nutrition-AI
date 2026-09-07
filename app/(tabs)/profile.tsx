@@ -175,6 +175,8 @@ export default function ProfileTabScreen() {
 
 const styles = StyleSheet.create({
   title: {
+    fontSize: 26,
+    lineHeight: 32,
     marginBottom: spacing.lg,
   },
   profileCard: {
@@ -205,6 +207,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   profileName: {
+    fontSize: 16,
     fontWeight: '600',
   },
   pressed: {

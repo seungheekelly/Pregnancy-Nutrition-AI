@@ -61,10 +61,10 @@ export function RecipesCard() {
             {copy.recipes.title}
           </ThemedText>
           <View style={styles.blurbRow}>
-            <ThemedText variant="bodySmall" style={styles.blurb}>
+            <ThemedText variant="caption" style={styles.blurb}>
               {copy.recipes.subtitle}
             </ThemedText>
-            <ThemedText variant="bodySmall" style={[styles.blurb, styles.arrow]}>
+            <ThemedText variant="caption" style={[styles.blurb, styles.arrow]}>
               {' →'}
             </ThemedText>
           </View>
@@ -81,7 +81,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundWarm,
   },
   content: {
-    padding: spacing.md,
+    paddingLeft: spacing.md + 3,
+    paddingRight: spacing.md,
+    paddingBottom: spacing.md,
+    paddingTop: spacing.md - 5,
     gap: spacing.sm,
     minHeight: 168,
     justifyContent: 'flex-start',
@@ -100,6 +103,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   arrow: {
+    fontSize: 14,
+    lineHeight: 16,
     transform: [{ translateY: 3 }],
   },
 });

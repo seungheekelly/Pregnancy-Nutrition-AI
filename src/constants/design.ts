@@ -51,6 +51,7 @@ export const colors = {
   errorSurface: '#FCF0F0',
   errorBorder: '#E8C4C4',
   errorText: '#8B4545',
+  signOut: '#C93A2B',
   heart: palette.rose,
   toggleOn: palette.rose,
   toggleTrackOn: palette.bloom,
@@ -127,7 +128,7 @@ export const panel = {
 export const typography = {
   hero: { fontSize: 30, fontWeight: '700' as const, lineHeight: 38, letterSpacing: -0.6, fontFamily: fonts.bodyBold },
   title: { fontSize: 22, fontWeight: '700' as const, lineHeight: 28, letterSpacing: -0.3, fontFamily: fonts.bodyBold },
-  subtitle: { fontSize: 18, fontWeight: '700' as const, lineHeight: 26, letterSpacing: -0.2, fontFamily: fonts.bodyBold },
+  subtitle: { fontSize: 16, fontWeight: '700' as const, lineHeight: 26, letterSpacing: -0.2, fontFamily: fonts.bodyBold },
   display: { fontSize: 36, fontWeight: '400' as const, lineHeight: 40, letterSpacing: -0.8, fontFamily: fonts.display },
   displayMd: { fontSize: 24, fontWeight: '400' as const, lineHeight: 28, letterSpacing: -0.4, fontFamily: fonts.display },
   displaySm: { fontSize: 15, fontWeight: '400' as const, lineHeight: 18, letterSpacing: -0.2, fontFamily: fonts.display },

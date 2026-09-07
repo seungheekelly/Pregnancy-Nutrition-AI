@@ -27,7 +27,6 @@ import {
 import { NUTRIENT_DEFINITIONS } from '@/src/features/meals/nutrient-reference';
 import { inferMealSlot } from '@/src/features/meals/day-log';
 import { useMealScanDraft } from '@/src/features/meals/scan-draft';
-import { compressUriForUpload } from '@/src/features/onboarding/image-utils';
 import { useDashboardMealActions, useDashboardProfile } from '@/src/features/support-circle/mode';
 
 /** Tighter top inset — back button sits closer to the status bar on this screen. */
@@ -36,7 +35,6 @@ function getScanResultTopPadding(safeAreaTop: number) {
   return safeAreaTop + webStatusBar;
 }
 
-const THUMBNAIL_MAX_CHARS = 180_000;
 const RING_SIZE = 64;
 const RING_STROKE = 5;
 
@@ -167,12 +165,6 @@ export default function MealScanResultScreen() {
   const handleLog = async () => {
     isLeavingRef.current = true;
     const loggedAt = new Date().toISOString();
-    let imageUri = draft.imageUri;
-    try {
-      imageUri = await compressUriForUpload(draft.imageUri, THUMBNAIL_MAX_CHARS);
-    } catch {
-      // Keep original URI if compression fails.
-    }
 
     const scaledMacros = isLabelScan
       ? scaleMealScanMacros(draft.macros, servingCount)
@@ -189,7 +181,7 @@ export default function MealScanResultScreen() {
       title: draft.title,
       loggedAt,
       mealSlot: inferMealSlot(loggedAt, profile?.mealLogs ?? []),
-      imageUri,
+      imageUri: draft.imageUri,
       macros: scaledMacros,
       servingCount: isLabelScan ? servingCount : undefined,
     });

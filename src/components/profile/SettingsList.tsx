@@ -49,7 +49,7 @@ export function SettingsRow({
   isLast,
 }: SettingsRowProps) {
   const interactive = Boolean(onPress);
-  const tint = destructive ? colors.errorText : colors.text;
+  const tint = destructive ? colors.signOut : colors.text;
   const content = (
     <View style={[styles.row, !isLast && styles.rowBorder]}>
       {icon ? (
@@ -129,9 +129,10 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
+    fontSize: 16,
   },
   destructiveLabel: {
-    color: colors.errorText,
+    color: colors.signOut,
   },
   trailing: {
     flexDirection: 'row',
@@ -142,6 +143,7 @@ const styles = StyleSheet.create({
   },
   value: {
     flexShrink: 1,
+    fontSize: 16,
   },
   pressed: {
     opacity: 0.88,

@@ -33,6 +33,7 @@ import {
   applyUsdaNutritionToLoggedMeal,
   shouldEnrichMealLogWithUsda,
 } from '@/src/features/meals/usda-meal-nutrition';
+import { resolveMealLogThumbnail } from '@/src/features/meals/scan-detection';
 import { useCompanionAccess, useDashboardMealActions, useDashboardProfile } from '@/src/features/support-circle/mode';
 import type { MealPlanItem, SavedMeal } from '@/src/types';
 
@@ -145,6 +146,9 @@ export default function MealsScreen() {
   const handleSaveManualLog = async (draft: ManualMealLogDraft) => {
     const existingLogs = effectiveProfile?.mealLogs ?? [];
     const payload = buildManualMealLogPayload(draft, selectedDate, existingLogs);
+    if (draft.imageUri) {
+      payload.imageUri = await resolveMealLogThumbnail(draft.imageUri);
+    }
     const mealId = await addMealLog(payload);
     if (mealId) {
       setLastLoggedMealId(mealId);

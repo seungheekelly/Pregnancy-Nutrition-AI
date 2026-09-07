@@ -136,7 +136,10 @@ const styles = StyleSheet.create({
   },
   content: {
     ...StyleSheet.absoluteFill,
-    padding: spacing.md,
+    paddingLeft: spacing.md + 3,
+    paddingRight: spacing.md,
+    paddingBottom: spacing.md,
+    paddingTop: spacing.md - 5,
     zIndex: 1,
   },
   prompt: {

@@ -1,4 +1,10 @@
-import { scanPayloadFromStoredUri, urisToScanPayloads } from '@/src/features/onboarding/image-utils';
+import {
+  resolveMealLogThumbnail,
+  saveMealScanThumbnailFromPayload,
+  scanPayloadFromStoredUri,
+  type ScanImagePayload,
+  urisToScanPayloads,
+} from '@/src/features/onboarding/image-utils';
 import { formatMealMenuName } from '@/src/features/home/meal-insights';
 import { inferMealSlot, MEAL_SLOT_LABELS, type MealSlot } from '@/src/features/meals/day-log';
 import {
@@ -24,7 +30,12 @@ export interface MealScanMacros {
 export type MealScanMode = 'food' | 'label';
 
 export interface MealScanResult {
+  /** Full-size preview for the scan result screen. */
   imageUri: string;
+  /** Saved automatically when detection completes — used on the meal log card. */
+  thumbnailUri: string;
+  /** JPEG used for scan — kept so log can rebuild the thumbnail if needed. */
+  scanPayload: ScanImagePayload;
   title: string;
   items: string[];
   confidence: number;
@@ -39,6 +50,8 @@ export interface MealScanResult {
 }
 
 export type { LabelServingInfo, PregnancySafety };
+
+type MealScanCore = Omit<MealScanResult, 'scanPayload' | 'thumbnailUri'>;
 
 function asFiniteNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -100,7 +113,7 @@ export function normalizeMealScanResponse(
   raw: unknown,
   imageUri: string,
   scanMode: MealScanMode = 'food'
-): MealScanResult {
+): MealScanCore {
   const loggedAt = new Date().toISOString();
   const timeSlot = inferMealSlot(loggedAt);
   const data = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -113,7 +126,6 @@ export function normalizeMealScanResponse(
   if (scanMode === 'label') {
     items = normalizeLabelScanItems(title, items);
   }
-  // Meal labels are time-based (not AI mealType guesses).
   const slot = timeSlot;
   const confidenceRaw = asFiniteNumber(data.confidence);
   const confidence =
@@ -188,5 +200,13 @@ export async function detectMealFromPhoto(
     scanMode,
   });
 
-  return normalizeMealScanResponse(raw, imageUri, scanMode);
+  const thumbnailUri = await saveMealScanThumbnailFromPayload(payload);
+
+  return {
+    ...normalizeMealScanResponse(raw, imageUri, scanMode),
+    thumbnailUri,
+    scanPayload: payload,
+  };
 }
+
+export { resolveMealLogThumbnail };

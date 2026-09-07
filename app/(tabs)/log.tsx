@@ -16,6 +16,11 @@ import { layout, palette, radius, shadows, spacing } from '@/src/constants/desig
 import { useCameraNavStore } from '@/src/features/meals/camera-nav';
 import { detectMealFromPhoto } from '@/src/features/meals/scan-detection';
 import { useMealScanDraft } from '@/src/features/meals/scan-draft';
+import {
+  compressUriForUpload,
+  MAX_PREVIEW_BASE64_CHARS,
+  prepareAssetForScan,
+} from '@/src/features/onboarding/image-utils';
 import { useCompanionModeStore } from '@/src/features/support-circle/mode';
 import { dismissWebPhotoPicker } from '@/src/lib/web-photo-escape';
 import { getScreenTopPadding } from '@/src/lib/layout-insets';
@@ -279,9 +284,10 @@ export default function MealScanScreen() {
         setError(copy.logging.scanFailedBody);
         return;
       }
-      setPreviewUri(photo.uri);
+      const preparedUri = await compressUriForUpload(photo.uri, MAX_PREVIEW_BASE64_CHARS);
+      setPreviewUri(preparedUri);
       await waitForPaint();
-      const result = await detectMealFromPhoto(photo.uri, scanMode);
+      const result = await detectMealFromPhoto(preparedUri, scanMode);
       setDraft(result);
       push('/meal-scan-result');
     } catch (err) {
@@ -305,8 +311,9 @@ export default function MealScanScreen() {
         if (!library.granted) return;
       }
       const picked = await pickPhotoFromLibrary();
-      if (picked.canceled || !picked.assets[0]?.uri) return;
-      await runDetection(picked.assets[0].uri, 'gallery');
+      if (picked.canceled || !picked.assets[0]) return;
+      const preparedUri = await prepareAssetForScan(picked.assets[0]);
+      await runDetection(preparedUri, 'gallery');
     } finally {
       dismissStuckFilePickers();
       setPicking(false);
